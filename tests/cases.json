@@ -1,0 +1,107 @@
+{
+  "audio_stream": {
+    "arc": true,
+    "out": "tests/conformance/audio_stream.out",
+    "src": "tests/conformance/audio_stream.zan"
+  },
+  "clipboard_contention": {
+    "arc": true,
+    "out": "tests/conformance/clipboard_contention.out",
+    "src": "tests/conformance/clipboard_contention.zan"
+  },
+  "clipboard_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/clipboard_roundtrip.out",
+    "src": "tests/conformance/clipboard_roundtrip.zan"
+  },
+  "clipboard_uri_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/clipboard_uri_roundtrip.out",
+    "src": "tests/conformance/clipboard_uri_roundtrip.zan"
+  },
+  "desktop_appupdate_hardening": {
+    "arc": true,
+    "out": "tests/conformance/desktop_appupdate_hardening.out",
+    "src": "tests/conformance/desktop_appupdate_hardening.zan"
+  },
+  "desktop_notification_plan": {
+    "arc": true,
+    "out": "tests/conformance/desktop_notification_plan.out",
+    "src": "tests/conformance/desktop_notification_plan.zan"
+  },
+  "desktop_overlay_companion": {
+    "arc": true,
+    "out": "tests/conformance/desktop_overlay_companion.out",
+    "src": "tests/conformance/desktop_overlay_companion.zan"
+  },
+  "desktop_update_hardening": {
+    "arc": true,
+    "out": "tests/conformance/desktop_update_hardening.out",
+    "src": "tests/conformance/desktop_update_hardening.zan"
+  },
+  "input_background": {
+    "arc": true,
+    "out": "tests/conformance/input_background.out",
+    "src": "tests/conformance/input_background.zan"
+  },
+  "input_hook_hotkey": {
+    "arc": true,
+    "out": "tests/conformance/input_hook_hotkey.out",
+    "src": "tests/conformance/input_hook_hotkey.zan"
+  },
+  "input_keyboard_vk": {
+    "arc": true,
+    "out": "tests/conformance/input_keyboard_vk.out",
+    "src": "tests/conformance/input_keyboard_vk.zan"
+  },
+  "input_mouse_pos": {
+    "arc": true,
+    "out": "tests/conformance/input_mouse_pos.out",
+    "src": "tests/conformance/input_mouse_pos.zan"
+  },
+  "management_smoke": {
+    "arc": true,
+    "out": "tests/conformance/management_smoke.out",
+    "src": "tests/conformance/management_smoke.zan"
+  },
+  "platform_input_maps": {
+    "arc": true,
+    "out": "tests/conformance/platform_input_maps.out",
+    "src": "tests/conformance/platform_input_maps.zan"
+  },
+  "registry_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/registry_roundtrip.out",
+    "src": "tests/conformance/registry_roundtrip.zan"
+  },
+  "system_contract_v1": {
+    "arc": true,
+    "out": "tests/conformance/system_contract_v1.out",
+    "src": "tests/conformance/system_contract_v1.zan"
+  },
+  "win_automation_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_automation_smoke.out",
+    "src": "tests/conformance/win_automation_smoke.zan"
+  },
+  "win_device_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_device_smoke.out",
+    "src": "tests/conformance/win_device_smoke.zan"
+  },
+  "win_taskscheduler_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_taskscheduler_smoke.out",
+    "src": "tests/conformance/win_taskscheduler_smoke.zan"
+  },
+  "win_tray_screen_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_tray_screen_smoke.out",
+    "src": "tests/conformance/win_tray_screen_smoke.zan"
+  },
+  "win_uielement_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_uielement_smoke.out",
+    "src": "tests/conformance/win_uielement_smoke.zan"
+  }
+}
