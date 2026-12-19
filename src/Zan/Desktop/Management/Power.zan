@@ -13,7 +13,7 @@ public class Power {
     public static PowerStatus GetStatus() {
         #if WINDOWS
         return Power.WinStatus();
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         return Power.LinuxStatus();
         #elif MACOS
         return Power.MacStatus();
@@ -67,7 +67,7 @@ public class Power {
     }
     #endif
 
-    #if LINUX
+    #if LINUX && !ANDROID && !OHOS
     // Linux 实现：读 /sys/class/power_supply 的第一个 BAT* 电源；
     // 没有电池时 onBattery=false 且 percent/life 为 -1。
     private static PowerStatus LinuxStatus() {
