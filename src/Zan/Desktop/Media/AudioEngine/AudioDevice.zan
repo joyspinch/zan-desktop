@@ -16,6 +16,7 @@ namespace Zan.Desktop.Media.AudioEngine;
 // - Windows WASAPI shared mode is intentionally not added: COM vtable plumbing without a
 //   device to verify on; WinMM stays the only Windows path.
 // Note: ANDROID and OHOS targets also define LINUX, so they must be tested first.
+[ThreadSafe]
 public partial class AudioDevice : IDisposable {
     AudioDeviceConfig config;
     IAudioSink sink;

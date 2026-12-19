@@ -627,17 +627,19 @@ public class UiElement : IDisposable {
         #if WINDOWS
         List<UiElement> all = FindAll(name, role);
         if (all.Count == 0) { return new UiElement((nint)0, 0); }
-        UiElement result = new UiElement((nint)0, 0);
+        nint keptAcc = 0;
+        int keptChild = 0;
         try {
             UiElement first = all[0];
             if (first.acc != 0) { Com.Keep(first.acc); }
-            result = new UiElement(first.acc, first.childId);
+            keptAcc = first.acc;
+            keptChild = first.childId;
         } finally {
             for (int i = 0; i < all.Count; i = i + 1) {
                 all[i].Dispose();
             }
         }
-        return result;
+        return new UiElement(keptAcc, keptChild);
         #else
         return new UiElement((nint)0, 0);
         #endif
