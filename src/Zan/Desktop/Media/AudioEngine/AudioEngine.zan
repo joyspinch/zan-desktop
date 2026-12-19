@@ -646,6 +646,13 @@ public static class AudioEngine {
             return null;
         }
         try {
+            if (File.zan_embed_has(path) == 0) {
+                long sz = File.GetSize64(path);
+                if (sz <= 0L || sz > (long)AudioEngine.MaxFileBytes) {
+                    AudioEngine.SetError("file too large or unreadable");
+                    return null;
+                }
+            }
             byte[] bytes = File.ReadAllBytes(path);
             if (bytes == null || bytes.Length == 0) {
                 AudioEngine.SetError("file is empty");

@@ -159,8 +159,16 @@ public class AudioStream {
         throw new FormatException("Unsupported audio stream format (expected WAV, FLAC, or Ogg Vorbis).");
     }
 
+    public const long MaxFileBytes = 268435456L; // 256 MiB
+
     // Loads a WAV, FLAC, or Ogg Vorbis file from disk and opens an AudioStream over its bytes.
     public static AudioStream FromFile(string path) {
+        if (path == null || path.Length == 0) {
+            throw new ArgumentException("AudioStream file path is empty.");
+        }
+        if (File.zan_embed_has(path) == 0 && File.GetSize64(path) > AudioStream.MaxFileBytes) {
+            throw new IOException("AudioStream file exceeds maximum allowed size (256 MiB).");
+        }
         byte[] data = File.ReadAllBytes(path);
         return AudioStream.FromBytes(data);
     }

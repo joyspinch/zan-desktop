@@ -237,7 +237,15 @@ public class AudioClip {
         return WavCodec.Decode(data);
     }
 
+    public const long MaxFileBytes = 268435456L; // 256 MiB
+
     public static AudioClip LoadWav(string path) {
+        if (path == null || path.Length == 0) {
+            throw new ArgumentException("AudioClip file path is empty.");
+        }
+        if (File.zan_embed_has(path) == 0 && File.GetSize64(path) > AudioClip.MaxFileBytes) {
+            throw new IOException("AudioClip file exceeds maximum allowed size (256 MiB).");
+        }
         byte[] data = File.ReadAllBytes(path);
         return WavCodec.Decode(data);
     }

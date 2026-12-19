@@ -65,8 +65,16 @@ public static class AudioCodec {
         throw new FormatException("Unsupported or unrecognized audio format (expected WAV, FLAC, or Ogg Vorbis).");
     }
 
+    public const long MaxFileBytes = 268435456L; // 256 MiB
+
     // Loads a WAV, FLAC, or Ogg Vorbis file from disk and decodes it into an AudioClip.
     public static AudioClip LoadFile(string path) {
+        if (path == null || path.Length == 0) {
+            throw new ArgumentException("AudioCodec file path is empty.");
+        }
+        if (File.zan_embed_has(path) == 0 && File.GetSize64(path) > AudioCodec.MaxFileBytes) {
+            throw new IOException("AudioCodec file exceeds maximum allowed size (256 MiB).");
+        }
         byte[] data = File.ReadAllBytes(path);
         return AudioCodec.Decode(data);
     }
