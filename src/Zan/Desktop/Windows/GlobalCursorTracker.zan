@@ -74,7 +74,7 @@ public class GlobalCursorTracker {
                 return new CursorPoint(x, y);
             }
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> args = new List<string>();
         args.Add("getmouselocation");
         args.Add("--shell");
