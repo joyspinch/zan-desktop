@@ -108,7 +108,7 @@ public static class WindowPerchTracker {
             return WindowPerchSurface.FromRect(winId, left, top, right, bottom, valid);
         }
         return empty;
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> a1 = new List<string>();
         a1.Add("-root");
         a1.Add("_NET_ACTIVE_WINDOW");

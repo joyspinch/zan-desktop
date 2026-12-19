@@ -60,7 +60,7 @@ public static class DesktopDock {
         #elif MACOS
         WorkAreaRect macArea = DesktopDock.MacPrimaryWorkArea();
         if (macArea != null) { return macArea; }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         WorkAreaRect x11Area = DesktopDock.LinuxPrimaryWorkArea();
         if (x11Area != null) { return x11Area; }
         #endif
@@ -186,7 +186,7 @@ public static class DesktopDock {
     }
     #endif
 
-    #if LINUX
+    #if LINUX && !ANDROID && !OHOS
     private static WorkAreaRect LinuxPrimaryWorkArea() {
         List<string> args = new List<string>();
         args.Add("-root");
