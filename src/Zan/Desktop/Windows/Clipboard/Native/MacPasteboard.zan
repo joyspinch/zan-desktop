@@ -121,7 +121,7 @@ public static class MacPasteboard {
         if (ns == (nint)0) { return ""; }
         nint c = MacPasteboard.Send(ns, "UTF8String");
         if (c == (nint)0) { return ""; }
-        string s = Marshal.PtrToStringUtf8(c);
+        string? s = Marshal.PtrToStringUtf8(c);
         return s != null ? s : "";
     }
 
