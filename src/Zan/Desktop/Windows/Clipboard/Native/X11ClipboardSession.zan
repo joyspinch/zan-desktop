@@ -176,7 +176,7 @@ public static class X11ClipboardSession {
         if (atom == 0L || X11ClipboardSession.fnXGetAtomName == (nint)0) { return ""; }
         nint p = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXGetAtomName, X11ClipboardSession.dpy, atom);
         if (p == (nint)0) { return ""; }
-        string s = Marshal.PtrToStringUtf8(p);
+        string? s = Marshal.PtrToStringUtf8(p);
         if (X11ClipboardSession.fnXFree != (nint)0) { NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXFree, p); }
         return s != null ? s : "";
     }
