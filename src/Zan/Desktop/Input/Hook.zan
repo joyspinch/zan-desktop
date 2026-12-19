@@ -52,7 +52,7 @@ public class Hook {
     static MouseHookCallback mouseCb;
     #endif
 
-    #if WINDOWS || LINUX || MACOS
+    #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
     // 事件驱动状态握手锁（静态 .rodata 字符串避免 --check-leaks 常驻堆对象）与惰性等待队列。
     static object stateLock = new object();
     static List<Semaphore> syncWaiters;
@@ -62,7 +62,7 @@ public class Hook {
         #if WINDOWS
         if (kind == 1) { return Hook.hookHandle != 0 || Hook.threadFailed != 0; }
         if (kind == 2) { return Hook.hookHandle == 0; }
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (kind == 3) { return Hook.posixPumpStop != 0; }
         #endif
         return true;
@@ -156,7 +156,7 @@ public class Hook {
     }
     #endif
 
-    #if LINUX || MACOS
+    #if (LINUX && !ANDROID && !OHOS) || MACOS
     #if LINUX && !ANDROID && !OHOS
     private static int NativeHookInstall(int kind) { return LinuxX11Input.HookInstall(kind); }
     private static int NativeHookUninstall() { return LinuxX11Input.HookUninstall(); }
@@ -233,7 +233,7 @@ public class Hook {
     public static bool InstallKeyboard(KeyboardHookCallback cb) {
         #if WINDOWS
         return Hook.Install(13, cb, null);
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         return Hook.PosixInstall(13, cb, null);
         #else
         throw new PlatformNotSupportedException(
@@ -246,7 +246,7 @@ public class Hook {
     public static bool InstallMouse(MouseHookCallback cb) {
         #if WINDOWS
         return Hook.Install(14, null, cb);
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         return Hook.PosixInstall(14, null, cb);
         #else
         throw new PlatformNotSupportedException(
@@ -261,7 +261,7 @@ public class Hook {
         if (kcb != null && mcb == null) { return Hook.Install(13, kcb, null); }
         if (kcb == null && mcb != null) { return Hook.Install(14, null, mcb); }
         return Hook.Install(15, kcb, mcb);
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (kcb != null) { return Hook.PosixInstall(13, kcb, null); }
         return Hook.PosixInstall(14, null, mcb);
         #else
@@ -282,7 +282,7 @@ public class Hook {
         Hook.wantUnhook = 0;
         Hook.keyboardCb = null;
         Hook.mouseCb = null;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (Hook.posixLive == 0) { return; }
         Hook.NativeHookUninstall();
         Hook.WaitStateSync(3, 500);
@@ -302,7 +302,7 @@ public class Hook {
         Hook.wantUnhook = 0;
         Hook.keyboardCb = null;
         Hook.mouseCb = null;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (Hook.posixLive == 0) { return; }
         Hook.NativeHookUninstall();
         await Hook.WaitStateAsync(3, 2000);

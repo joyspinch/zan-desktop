@@ -114,7 +114,7 @@ public class Device {
     public static List<DeviceInfo> List(bool presentOnly) {
         #if WINDOWS
         return Device.WinList(presentOnly);
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         return Device.SysfsList();
         #elif MACOS
         return Device.MacList();
@@ -213,7 +213,7 @@ public class Device {
     }
     #endif
 
-    #if LINUX
+    #if LINUX && !ANDROID && !OHOS
     // 枚举 /sys/bus/<bus>/devices/*。每个节点的 uevent 是内核向
     // udev 报告的 KEY=VALUE 列表（SUBSYSTEM/DRIVER/MODALIAS 等），
     // 另外 vendor/device/product/manufacturer 等属性是单行文本文件。

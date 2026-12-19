@@ -73,7 +73,7 @@ public static class StartupRegistration {
         } catch (Exception _ex) {
             return false;
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         string path = StartupRegistration.LinuxDesktopPath(appName);
         if (path == "") { return false; }
         string dir = Path.GetDirectoryName(path);
@@ -121,7 +121,7 @@ public static class StartupRegistration {
         } catch (Exception _ex) {
             return false;
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         string path = StartupRegistration.LinuxDesktopPath(appName);
         if (path == "") { return false; }
         try {
@@ -161,7 +161,7 @@ public static class StartupRegistration {
         } catch (Exception _ex) {
             return "";
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         string path = StartupRegistration.LinuxDesktopPath(appName);
         if (path == "" || !File.Exists(path)) { return ""; }
         try {
@@ -279,7 +279,7 @@ public static class StartupRegistration {
     }
     #endif
 
-    #if LINUX
+    #if LINUX && !ANDROID && !OHOS
     private static string LinuxDesktopPath(string appName) {
         string id = StartupRegistration.SafeId(appName);
         if (id == "") { return ""; }
