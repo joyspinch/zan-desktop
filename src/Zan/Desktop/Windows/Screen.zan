@@ -87,7 +87,7 @@ public class Screen {
         }
         if (dpi <= 0) { dpi = 96; }
         return dpi;
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> dargs = new List<string>();
         ProcessResult r = Process.CaptureSafe("xdpyinfo", dargs);
         if (r.lines != null) {
@@ -241,7 +241,7 @@ public class Screen {
         scArgs.Add(path);
         int rc = Process.CaptureSafe("screencapture", scArgs).exitCode;
         return rc == 0 && File.Exists(path);
-        #else
+        #elif LINUX && !ANDROID && !OHOS
         bool wayland = ProcessHost.Env("WAYLAND_DISPLAY").Length > 0;
         if (wayland && Screen.Have("grim")) {
             // grim 只写 PNG/PPM，先出 PPM 再自己转 BMP
@@ -281,6 +281,8 @@ public class Screen {
                 "Screen capture needs a screenshot tool: install imagemagick "
                 + "(X11) or grim (Wayland)");
         }
+        #else
+        throw new PlatformNotSupportedException("Screen capture is not supported on this platform.");
         #endif
     }
 

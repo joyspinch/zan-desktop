@@ -96,7 +96,7 @@ public static class WindowsThemeWatcher {
             else if (a == "5") { accent = 0xFFAF52DEU; anyOk = true; }
             else if (a == "6") { accent = 0xFFFF2D55U; anyOk = true; }
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> csArgs = new List<string>();
         csArgs.Add("get");
         csArgs.Add("org.gnome.desktop.interface");

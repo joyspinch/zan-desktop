@@ -86,7 +86,7 @@ public class UserActivityMonitor {
             if (ns >= 0L) { return ns / 1000000L; }
         }
         return -1;
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> args = new List<string>();
         ProcessResult r = Process.CaptureSafe("xprintidle", args);
         if (r.exitCode != 0 || r.lines == null || r.lines.Count == 0) { return -1; }
