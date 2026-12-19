@@ -186,7 +186,7 @@ public static class StartupRegistration {
         return StartupRegistration.GetCommand(appName) != "";
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     private static string SafeId(string appName) {
         if (appName == null || appName.Length == 0) { return ""; }
         if (appName.IndexOf("/") >= 0 || appName.IndexOf("\\") >= 0 || appName.IndexOf("..") >= 0) {

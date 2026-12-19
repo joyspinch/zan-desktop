@@ -157,7 +157,7 @@ public class Screen {
             Screen.WinReleaseDC(0, screenDc);
         }
         return px;
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (w <= 0 || h <= 0) { return null; }
         string tmp = Screen.TempBmp();
         byte[] px = null;
@@ -169,6 +169,8 @@ public class Screen {
             if (File.Exists(tmp)) { File.Delete(tmp); }
         }
         return px;
+        #else
+        return null;
         #endif
     }
 
@@ -179,9 +181,11 @@ public class Screen {
         #if WINDOWS
         return Screen.CaptureToBmp(path, 0, 0, Screen.ScreenWidth(),
                                    Screen.ScreenHeight());
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         // 全屏：不传 -crop，省得先去问一遍屏幕尺寸
         return Screen.ShotToBmp(path, 0, 0, 0, 0);
+        #else
+        return false;
         #endif
     }
 
@@ -193,12 +197,14 @@ public class Screen {
         byte[] px = Screen.CapturePixels(x, y, w, h);
         if (px == null) { return false; }
         return Screen.WriteBmp(path, px, w, h);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         return Screen.ShotToBmp(path, x, y, w, h);
+        #else
+        return false;
         #endif
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     // 非截图工具进程间互不干扰的临时 BMP 路径（含 GUID，防止多线程碰撞与符号链接劫持）。
     private static string TempBmp() {
         return Path.GetTempPath() + "zan_shot_"
@@ -286,9 +292,19 @@ public class Screen {
         #endif
     }
 
+    private const long MaxCaptureFileBytes = 268435456L; // 256 MiB
+
     // P6 PPM -> 24 位 BMP（grim 不会写 BMP）。
     private static bool PpmToBmp(string ppm, string bmpPath) {
-        byte[] data = File.ReadAllBytes(ppm);
+        byte[] data = null;
+        try {
+            if (!File.Exists(ppm)) { return false; }
+            long sz = File.GetSize64(ppm);
+            if (sz < 16L || sz > Screen.MaxCaptureFileBytes) { return false; }
+            data = File.ReadAllBytes(ppm);
+        } catch (Exception) {
+            return false;
+        }
         if (data == null || data.Length < 16) { return false; }
         if (data[0] != 80 || data[1] != 54) { return false; }   // "P6"
         int p = 2;
@@ -335,7 +351,15 @@ public class Screen {
     // （BI_RGB）的 BMP 才支持——截图工具写出的正是这种。
     // w/h 传 0 表示按文件里的尺寸；尺寸不符时返回 null。
     private static byte[] ReadBmpPixels(string path, int w, int h) {
-        byte[] f = File.ReadAllBytes(path);
+        byte[] f = null;
+        try {
+            if (!File.Exists(path)) { return null; }
+            long sz = File.GetSize64(path);
+            if (sz < 54L || sz > Screen.MaxCaptureFileBytes) { return null; }
+            f = File.ReadAllBytes(path);
+        } catch (Exception) {
+            return null;
+        }
         if (f == null || f.Length < 54) { return null; }
         if (f[0] != 66 || f[1] != 77) { return null; }        // "BM"
         int off = Screen.GetInt(f, 10);

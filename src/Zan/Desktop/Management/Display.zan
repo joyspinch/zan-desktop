@@ -178,7 +178,7 @@ public class Display {
     }
     #endif
 
-    #if !WINDOWS
+    #if LINUX && !ANDROID && !OHOS
     // xrandr --current 里的已连接输出：
     // 1920x1080     60.02*+  59.97
     // 带 '*' 的那行是当前模式，刷新率从那里取。

@@ -178,7 +178,7 @@ public static class WindowPerchTracker {
         #endif
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     private static List<int> ParseSignedInts(string s) {
         List<int> outList = new List<int>();
         if (s == null) { return outList; }

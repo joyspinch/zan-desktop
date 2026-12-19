@@ -11,17 +11,21 @@ namespace Zan.Desktop.Automation;
 // AutomationWindow.Posix.zan - 非 Windows 平台（Linux X11/XWayland 与 macOS）窗口管理后端
 // 通过 xdotool 与 osascript/CoreGraphics 实现真实跨平台控制；在无工具或 Wayland 隔离环境时显式抛出 PlatformNotSupportedException。
 public partial class AutomationWindow {
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     [DllImport("crt", EntryPoint = "usleep")]
     private static extern int PosixUsleep(int usec);
 
     [DllImport("crt", EntryPoint = "kill")]
     private static extern int PosixKill(int pid, int sig);
+    #endif
 
     internal static void PosixSleepMs(int ms) {
+        #if MACOS || (LINUX && !ANDROID && !OHOS)
         if (ms > 0) {
             int clamped = ms > 1000 ? 1000 : ms;
             AutomationWindow.PosixUsleep(clamped * 1000);
         }
+        #endif
     }
 
     public static List<nint> PosixEnumTopLevel() {
@@ -129,7 +133,7 @@ public partial class AutomationWindow {
         }
         throw new PlatformNotSupportedException(
             "Window automation on macOS requires /usr/bin/osascript with Accessibility permissions.");
-        #else
+        #elif LINUX && !ANDROID && !OHOS
         // Linux 环境
         if (ProcessHost.Env("DISPLAY").Length > 0 && InputTool.Have("xdotool")) {
             return 1; // Xdotool
@@ -140,6 +144,9 @@ public partial class AutomationWindow {
         }
         throw new PlatformNotSupportedException(
             "Window automation on Linux requires xdotool (install via: sudo apt-get install xdotool).");
+        #else
+        throw new PlatformNotSupportedException(
+            "Window automation is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -635,10 +642,12 @@ public partial class AutomationWindow {
 
     public static bool PosixQuit(nint hwnd) {
         if (hwnd <= 0) { return false; }
+        #if MACOS || (LINUX && !ANDROID && !OHOS)
         int pid = AutomationWindow.PosixGetPid(hwnd);
         if (pid > 0) {
             return AutomationWindow.PosixKill(pid, 15) == 0;
         }
+        #endif
         return AutomationWindow.PosixClose(hwnd);
     }
 

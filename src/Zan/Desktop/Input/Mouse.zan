@@ -123,7 +123,7 @@ public class Mouse {
         }
         InputTool.Missing("Mouse.GetPos");
         return new Point(0, 0);
-        #else
+        #elif LINUX && !ANDROID && !OHOS
         int kind = InputTool.Kind();
         if (kind != InputTool.Xdotool()) {
             // ydotool 只能写不能读（uinput 是单向的）
@@ -143,6 +143,8 @@ public class Mouse {
         }
         if (x < 0 || y < 0) { throw new IOException("xdotool gave no position"); }
         return new Point(x, y);
+        #else
+        throw new PlatformNotSupportedException("Mouse.GetPos is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -150,10 +152,12 @@ public class Mouse {
     public static void SetPos(int x, int y) {
         #if WINDOWS
         WinSetCursorPos(x, y);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         Mouse.Posix("mousemove " + Convert.ToString(x) + " " + Convert.ToString(y),
                     "m:" + Convert.ToString(x) + "," + Convert.ToString(y),
                     "Mouse.SetPos");
+        #else
+        throw new PlatformNotSupportedException("Mouse.SetPos is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -244,9 +248,11 @@ public class Mouse {
         if (button == 3) { data = 1; }
         if (button == 4) { data = 2; }
         Mouse.SendMouse(0, 0, data, flags);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         Mouse.Posix("mousedown " + Convert.ToString(Mouse.XButtonOf(button)),
                     "dd:" + Mouse.MacButtonOf(button), "Mouse.Down");
+        #else
+        throw new PlatformNotSupportedException("Mouse.Down is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -263,9 +269,11 @@ public class Mouse {
         if (button == 3) { data = 1; }
         if (button == 4) { data = 2; }
         Mouse.SendMouse(0, 0, data, flags);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         Mouse.Posix("mouseup " + Convert.ToString(Mouse.XButtonOf(button)),
                     "du:" + Mouse.MacButtonOf(button), "Mouse.Up");
+        #else
+        throw new PlatformNotSupportedException("Mouse.Up is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -301,7 +309,7 @@ public class Mouse {
     public static void Wheel(int delta) {
         #if WINDOWS
         Mouse.SendMouse(0, 0, delta, Mouse.FWheel());
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         // X11/macOS 没有“滚多少像素”的概念，按 120 一档发档位事件
         int notches = delta / 120;
         if (notches == 0 && delta != 0) { notches = delta > 0 ? 1 : -1; }
@@ -310,6 +318,8 @@ public class Mouse {
             Mouse.Posix("click " + (notches > 0 ? "4" : "5"),
                         notches > 0 ? "w:+1" : "w:-1", "Mouse.Wheel");
         }
+        #else
+        throw new PlatformNotSupportedException("Mouse.Wheel is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -338,7 +348,7 @@ public class Mouse {
     private static int NativeIsDown(int button) { return MacCocoaInput.IsMouseDown(button); }
     #endif
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     // X11 按钮号（1 左 2 中 3 右，8/9 = 后退/前进）。
     private static int XButtonOf(int button) {
         if (button == 0) { return 1; }

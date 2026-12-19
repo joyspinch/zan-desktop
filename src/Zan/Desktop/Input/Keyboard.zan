@@ -61,8 +61,10 @@ public class Keyboard {
     public static void Down(int vk) {
         #if WINDOWS
         Keyboard.SendKey(vk, 0);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         Keyboard.PosixKey(vk, "keydown", "Keyboard.Down");
+        #else
+        throw new PlatformNotSupportedException("Keyboard.Down is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -70,8 +72,10 @@ public class Keyboard {
     public static void Up(int vk) {
         #if WINDOWS
         Keyboard.SendKey(vk, Keyboard.FKeyUp());
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         Keyboard.PosixKey(vk, "keyup", "Keyboard.Up");
+        #else
+        throw new PlatformNotSupportedException("Keyboard.Up is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -123,7 +127,7 @@ public class Keyboard {
                            + Keyboard.OsaQuote(text) + "\"")) {
             throw new IOException("Keyboard.SendText: osascript failed");
         }
-        #else
+        #elif LINUX && !ANDROID && !OHOS
         if (InputTool.Kind() != InputTool.Xdotool()) {
             InputTool.Missing("Keyboard.SendText");
         }
@@ -142,6 +146,8 @@ public class Keyboard {
             File.Delete(tmp);
         }
         if (exitCode != 0) { throw new IOException("Keyboard.SendText: xdotool failed"); }
+        #else
+        throw new PlatformNotSupportedException("Keyboard.SendText is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -217,7 +223,7 @@ public class Keyboard {
         return (Keyboard.WinGetKeyState(vk) & 0x0001) != 0;
         #elif MACOS
         return Keyboard.NativeIsToggled(vk) != 0;
-        #else
+        #elif LINUX && !ANDROID && !OHOS
         if (InputTool.Kind() != InputTool.Xdotool()) {
             InputTool.Missing("Keyboard.IsToggled");
         }
@@ -238,6 +244,8 @@ public class Keyboard {
             return (Keyboard.ParseHex(hex) & bit) != 0;
         }
         throw new IOException("xset q reported no LED mask");
+        #else
+        throw new PlatformNotSupportedException("Keyboard.IsToggled is only supported on Windows, Linux desktop, and macOS.");
         #endif
     }
 
@@ -428,7 +436,7 @@ public class Keyboard {
     }
     #endif
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     #if LINUX && !ANDROID && !OHOS
     private static int NativeIsDown(int vk) { return LinuxX11Input.IsKeyDown(vk); }
     private static int NativeIsToggled(int vk) { return LinuxX11Input.IsKeyToggled(vk); }
