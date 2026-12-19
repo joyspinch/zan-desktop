@@ -96,7 +96,7 @@ public class UserActivityMonitor {
         #endif
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     private static long ParseNonNegLong(string s) {
         if (s == null || s.Length == 0) { return -1L; }
         long v = 0L;

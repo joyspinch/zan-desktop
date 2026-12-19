@@ -37,8 +37,10 @@ public class MessageBox {
         string safeCaption = caption == null ? "" : caption;
         #if WINDOWS
         return MessageBoxA(0, safeText, safeCaption, 0);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         MessageBox.Posix(safeText, safeCaption, 0);
+        return MessageBox.Ok();
+        #else
         return MessageBox.Ok();
         #endif
     }
@@ -49,9 +51,11 @@ public class MessageBox {
         string safeCaption = caption == null ? "" : caption;
         #if WINDOWS
         return MessageBoxA(0, safeText, safeCaption, 4);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         return MessageBox.Posix(safeText, safeCaption, 1)
             ? MessageBox.Yes() : MessageBox.No();
+        #else
+        return MessageBox.No();
         #endif
     }
 
@@ -61,13 +65,15 @@ public class MessageBox {
         string safeCaption = caption == null ? "" : caption;
         #if WINDOWS
         return MessageBoxA(0, safeText, safeCaption, 1);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         return MessageBox.Posix(safeText, safeCaption, 2)
             ? MessageBox.Ok() : MessageBox.Cancel();
+        #else
+        return MessageBox.Cancel();
         #endif
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     // kind: 0 = 只有确定，1 = 是/否，2 = 确定/取消。
     // 返回用户是否选择了肯定按钮。
     private static bool Posix(string text, string caption, int kind) {

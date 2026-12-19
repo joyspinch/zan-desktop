@@ -100,7 +100,7 @@ public class GlobalCursorTracker {
         return new CursorPoint(0, 0);
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     private static int ParseSignedInt(string s) {
         if (s == null) { return 0; }
         string t = s.Trim();
