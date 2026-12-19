@@ -202,7 +202,7 @@ public class Keyboard {
     public static bool IsDown(int vk) {
         #if WINDOWS
         return (Keyboard.WinGetAsyncKeyState(vk) & 0x8000) != 0;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         return Keyboard.NativeIsDown(vk) != 0;
         #else
         throw new PlatformNotSupportedException(

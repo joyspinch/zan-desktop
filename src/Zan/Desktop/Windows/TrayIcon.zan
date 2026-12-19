@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-#if LINUX
+#if LINUX && !ANDROID && !OHOS
 using Zan.Drawing.Imaging;
 #endif
 
@@ -164,7 +164,7 @@ public class TrayIcon {
     static int posixPumpStop;
     #endif
 
-    #if WINDOWS || LINUX || MACOS
+    #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
     // 事件驱动状态握手锁与惰性等待队列（静态 .rodata 锁避免常驻堆对象）。
     static object stateLock = new object();
     static List<Semaphore> syncWaiters;
@@ -174,7 +174,7 @@ public class TrayIcon {
         #if WINDOWS
         if (kind == 1) { return TrayIcon.trayHwnd != 0 || TrayIcon.threadFailed != 0; }
         if (kind == 2) { return TrayIcon.trayHwnd == 0; }
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (kind == 3) { return TrayIcon.posixPumpStop != 0; }
         #endif
         return true;
@@ -322,12 +322,12 @@ public class TrayIcon {
             return false;
         }
         return true;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (TrayIcon.posixLive != 0) { return false; }
         string safePath = iconPath != null ? iconPath : "";
         string safeTip = tooltip != null ? tooltip : "";
         TrayIcon.userCb = cb;
-        #if LINUX
+        #if LINUX && !ANDROID && !OHOS
         int started = TrayIcon.NativeStartPixels(ImageCodec.View(safePath), safePath, safeTip);
         #else
         int started = TrayIcon.NativeStart(safePath, safeTip);
@@ -357,7 +357,7 @@ public class TrayIcon {
         TrayIcon.userCb = null;
         TrayIcon.menuItems = null;
         TrayIcon.menuCb = null;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (TrayIcon.posixLive == 0) { return; }
         TrayIcon.NativeStop();
         // 后端退出时会排一个 -1 事件，泵线程看到就自行结束。
@@ -388,7 +388,7 @@ public class TrayIcon {
             NativeMemory.Free(data);
         }
         return ok != 0;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         if (TrayIcon.posixLive == 0) { return false; }
         return TrayIcon.NativeSetTooltip(safeTip) != 0;
         #else
@@ -416,7 +416,7 @@ public class TrayIcon {
             NativeMemory.Free(data);
         }
         return ok != 0;
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         if (TrayIcon.posixLive == 0) { return false; }
         // 原生：会话总线 org.freedesktop.Notifications.Notify（libdbus-1 动态加载）。
         // 只有系统根本没有 libdbus-1 时才退到 notify-send；没装 notify-send 同样返回 false，而不是假装弹过。
@@ -463,7 +463,7 @@ public class TrayIcon {
         #if WINDOWS
         TrayIcon.menuItems = items;
         TrayIcon.menuCb = cb;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         TrayIcon.menuItems = items;
         TrayIcon.menuCb = cb;
         if (TrayIcon.posixLive != 0) {
@@ -480,7 +480,7 @@ public class TrayIcon {
         #if WINDOWS
         TrayIcon.menuItems = null;
         TrayIcon.menuCb = null;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         TrayIcon.menuItems = null;
         TrayIcon.menuCb = null;
         if (TrayIcon.posixLive != 0) { TrayIcon.NativeSetMenu(""); }
@@ -503,14 +503,14 @@ public class TrayIcon {
         #endif
     }
 
-    #if !WINDOWS && !LINUX && !MACOS
+    #if !WINDOWS && !(LINUX && !ANDROID && !OHOS) && !MACOS
     private static void ThrowNotSupported() {
         throw new PlatformNotSupportedException(
             "System tray icon is only supported on Windows, Linux, and macOS.");
     }
     #endif
 
-    #if LINUX || MACOS
+    #if (LINUX && !ANDROID && !OHOS) || MACOS
     // 把菜单模型打包成后端的行格式："id\tflags\ttext\n"，
     // flags 位：1 = 置灰，2 = 勾选，4 = 分隔线。
     private static string PackMenu(List<TrayMenuItem> items) {

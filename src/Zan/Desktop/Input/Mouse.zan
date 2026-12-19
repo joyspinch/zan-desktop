@@ -324,7 +324,7 @@ public class Mouse {
         else if (button == 4) { vk = Mouse.VkX2(); }
         else { throw new ArgumentException("invalid mouse button"); }
         return (Mouse.WinGetAsyncKeyState(vk) & 0x8000) != 0;
-        #elif LINUX || MACOS
+        #elif (LINUX && !ANDROID && !OHOS) || MACOS
         return Mouse.NativeIsDown(button) != 0;
         #else
         throw new PlatformNotSupportedException(
