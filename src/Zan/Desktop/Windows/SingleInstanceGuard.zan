@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Zan.Desktop.Input;
 using Zan.Desktop.Management;
 
@@ -45,7 +46,7 @@ public class SingleInstanceGuard : IDisposable {
 
     #if !WINDOWS
     private static string SafeLockFileName(string appId) {
-        string result = "";
+        StringBuilder sb = new StringBuilder();
         int limit = appId.Length < 96 ? appId.Length : 96;
         bool mutated = appId.Length > 96;
         for (int i = 0; i < limit; i = i + 1) {
@@ -53,12 +54,13 @@ public class SingleInstanceGuard : IDisposable {
             bool ok = (c >= 48 && c <= 57) || (c >= 65 && c <= 90)
                 || (c >= 97 && c <= 122) || c == 95 || c == 45 || c == 46;
             if (ok) {
-                result = result + appId.Substring(i, 1);
+                sb.Append(appId.Substring(i, 1));
             } else {
-                result = result + "_";
+                sb.Append("_");
                 mutated = true;
             }
         }
+        string result = sb.ToString();
         if (result == "" || result == "." || result == "..") {
             result = "app";
             mutated = true;

@@ -49,7 +49,7 @@ public class Display {
     public static int ColorDepth() {
         #if WINDOWS
         return Display.WinMode(0xFFFFFFFF /*ENUM_CURRENT_SETTINGS*/, 168);
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         List<string> dargs = new List<string>();
         ProcessResult r = Process.CaptureSafe("xdpyinfo", dargs);
         if (r.lines != null) {
@@ -115,7 +115,7 @@ public class Display {
             d.refreshHz = monitor.Int("refreshHz", 0);
             if (d.width > 0 && d.height > 0) { list.Add(d); }
         }
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         Display.ReadXrandr(list);
         if (list.Count == 0) { Display.ReadWlrRandr(list); }
         if (list.Count == 0) { Display.ReadXdpyinfo(list); }
@@ -168,9 +168,13 @@ public class Display {
         args.Add(script);
         ProcessResult result = Process.CaptureSafe("/usr/bin/osascript", args);
         if (!result.Ok()) { return null; }
-        JsonValue snapshot = JsonValue.Parse(result.Text().Trim());
-        if (snapshot == null || !snapshot.IsObject()) { return null; }
-        return snapshot;
+        try {
+            JsonValue snapshot = JsonValue.Parse(result.Text().Trim());
+            if (snapshot == null || !snapshot.IsObject()) { return null; }
+            return snapshot;
+        } catch (Exception _ex) {
+            return null;
+        }
     }
     #endif
 
