@@ -50,7 +50,7 @@ public class TaskScheduler {
             i = i + 1;
         }
         return list;
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         List<string> lines = TaskScheduler.CrontabLines();
         string pending = "";
         for (int i = 0; i < lines.Count; i = i + 1) {
@@ -68,6 +68,8 @@ public class TaskScheduler {
             list.Add(t);
             pending = "";
         }
+        return list;
+        #else
         return list;
         #endif
     }
@@ -94,11 +96,13 @@ public class TaskScheduler {
         t.status = f.Count >= 12 ? f[11] : f[3];
         t.command = f.Count >= 9 ? f[8] : "";
         return t;
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         List<TaskInfo> all = TaskScheduler.List();
         for (int i = 0; i < all.Count; i = i + 1) {
             if (all[i].name == name) { return all[i]; }
         }
+        return null;
+        #else
         return null;
         #endif
     }
@@ -227,7 +231,7 @@ public class TaskScheduler {
         }
         args.Add("/f");
         return TaskScheduler.SchtasksOk(args);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name) || command == null || command == "") { return false; }
         // command 会整行写进 crontab：换行与 NUL 字符即注入/截断，拒绝。
         if (TaskScheduler.HasUnsafeControlChar(command)) { return false; }
@@ -239,6 +243,8 @@ public class TaskScheduler {
         kept.Add(TaskScheduler.Marker(name));
         kept.Add(schedule + " " + command);
         return TaskScheduler.WriteCrontab(kept);
+        #else
+        return false;
         #endif
     }
 
@@ -252,12 +258,14 @@ public class TaskScheduler {
         args.Add(name);
         args.Add("/f");
         return TaskScheduler.SchtasksOk(args);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name)) { return false; }
         List<string> lines = TaskScheduler.CrontabLines();
         List<string> kept = TaskScheduler.WithoutTask(lines, name);
         if (kept.Count == lines.Count) { return false; }
         return TaskScheduler.WriteCrontab(kept);
+        #else
+        return false;
         #endif
     }
 
@@ -270,7 +278,7 @@ public class TaskScheduler {
         args.Add("/tn");
         args.Add(name);
         return TaskScheduler.SchtasksOk(args);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name)) { return false; }
         TaskInfo t = TaskScheduler.Get(name);
         if (t == null || t.command == "") { return false; }
@@ -279,6 +287,8 @@ public class TaskScheduler {
         shArgs.Add("-c");
         shArgs.Add(t.command);
         return Process.StartDetachedSafe("/bin/sh", shArgs) == 0;
+        #else
+        return false;
         #endif
     }
 
@@ -292,7 +302,7 @@ public class TaskScheduler {
         args.Add("/tn");
         args.Add(name);
         return TaskScheduler.SchtasksOk(args);
-        #else
+        #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name)) { return false; }
         TaskInfo t = TaskScheduler.Get(name);
         if (t == null || t.command == "") { return false; }
@@ -303,10 +313,12 @@ public class TaskScheduler {
         pkArgs.Add(t.command);
         ProcessResult r = Process.CaptureSafe("pkill", pkArgs);
         return r.exitCode == 0 || r.exitCode == 1;
+        #else
+        return false;
         #endif
     }
 
-    #if !WINDOWS
+    #if MACOS || (LINUX && !ANDROID && !OHOS)
     // 本类写入的条目前的标记行。
     private static string Marker(string name) { return "# zan-task: " + name; }
 

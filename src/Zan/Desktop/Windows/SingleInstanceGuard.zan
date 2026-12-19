@@ -20,7 +20,7 @@ public class SingleInstanceGuard : IDisposable {
 
     [DllImport("kernel32", EntryPoint = "CloseHandle")]
     private static extern int WinCloseHandle(nint handle);
-    #else
+    #elif LINUX || MACOS || IOS
     [DllImport("crt", EntryPoint = "fopen")]
     private static extern nint PosixFopen(string path, string mode);
 
@@ -44,7 +44,7 @@ public class SingleInstanceGuard : IDisposable {
         this.key = key;
     }
 
-    #if !WINDOWS
+    #if LINUX || MACOS || IOS
     private static string SafeLockFileName(string appId) {
         StringBuilder sb = new StringBuilder();
         int limit = appId.Length < 96 ? appId.Length : 96;
@@ -98,7 +98,7 @@ public class SingleInstanceGuard : IDisposable {
             return null;
         }
         return new SingleInstanceGuard(h, fullKey);
-        #else
+        #elif LINUX || MACOS || IOS
         lock (SingleInstanceGuard.guardLock) {
             for (int i = 0; i < SingleInstanceGuard.localHeld.Count; i = i + 1) {
                 if (SingleInstanceGuard.localHeld[i] == fullKey) { return null; }
@@ -122,6 +122,14 @@ public class SingleInstanceGuard : IDisposable {
             SingleInstanceGuard.localHeld.Add(fullKey);
             return new SingleInstanceGuard(fp, fullKey);
         }
+        #else
+        lock (SingleInstanceGuard.guardLock) {
+            for (int i = 0; i < SingleInstanceGuard.localHeld.Count; i = i + 1) {
+                if (SingleInstanceGuard.localHeld[i] == fullKey) { return null; }
+            }
+            SingleInstanceGuard.localHeld.Add(fullKey);
+            return new SingleInstanceGuard((nint)1, fullKey);
+        }
         #endif
     }
 
@@ -132,12 +140,23 @@ public class SingleInstanceGuard : IDisposable {
         #if WINDOWS
         SingleInstanceGuard.WinCloseHandle(this.handle);
         this.handle = 0;
-        #else
+        #elif LINUX || MACOS || IOS
         lock (SingleInstanceGuard.guardLock) {
             if (this.handle == 0) { return; }
             int fd = SingleInstanceGuard.PosixFileno(this.handle);
             if (fd >= 0) { SingleInstanceGuard.PosixFlock(fd, 8 /* LOCK_UN */); }
             SingleInstanceGuard.PosixFclose(this.handle);
+            for (int i = SingleInstanceGuard.localHeld.Count - 1; i >= 0; i = i - 1) {
+                if (SingleInstanceGuard.localHeld[i] == this.key) {
+                    SingleInstanceGuard.localHeld.RemoveAt(i);
+                    break;
+                }
+            }
+            this.handle = 0;
+        }
+        #else
+        lock (SingleInstanceGuard.guardLock) {
+            if (this.handle == 0) { return; }
             for (int i = SingleInstanceGuard.localHeld.Count - 1; i >= 0; i = i - 1) {
                 if (SingleInstanceGuard.localHeld[i] == this.key) {
                     SingleInstanceGuard.localHeld.RemoveAt(i);
