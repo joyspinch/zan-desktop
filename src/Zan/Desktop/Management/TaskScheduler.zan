@@ -175,7 +175,7 @@ public class TaskScheduler {
     // 32 hex 字符的 CSPRNG token（临时文件名用，两平台共用；
     // 不引 Zan.Security，就地定长缓冲区编码）。
     private static string RandomToken() {
-        byte[] b = RandomNumberGenerator.GetBytes(16);
+        byte[]? b = RandomNumberGenerator.GetBytes(16);
         if (b == null || b.Length < 16) {
             return Guid.New().Replace("-", "");
         }
