@@ -2,11 +2,13 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
+using Zan.Desktop.Windows;
 
 namespace Zan.Desktop.Input;
 
-// macOS 纯 Zan CoreGraphics 输入/热键/钩子实现（动态加载 CoreGraphics / CoreFoundation，零 C 驱动依赖）。
+// macOS 纯 Zan CoreGraphics 输入/热键/钩子实现（动态加载 CoreGraphics / CoreFoundation，零 osascript/cliclick 外部依赖）。
 internal static class MacCocoaInput {
     private static bool cgLoaded = false;
     private static nint cgLib = (nint)0;
@@ -15,10 +17,20 @@ internal static class MacCocoaInput {
     private static nint fnKeyState = (nint)0;
     private static nint fnFlagsState = (nint)0;
     private static nint fnCreateKeyEvent = (nint)0;
+    private static nint fnSetUnicodeStr = (nint)0;
+    private static nint fnSetEventFlags = (nint)0;
+    private static nint fnCreateMouseEvent = (nint)0;
+    private static nint fnCreateScroll2 = (nint)0;
+    private static nint fnWarpCursor = (nint)0;
+    private static nint fnAssocCursor = (nint)0;
     private static nint fnPostEvent = (nint)0;
-    private static nint fnCreateNullEvent = (nint)0;
-    private static nint fnGetLocation = (nint)0;
     private static nint fnCfRelease = (nint)0;
+
+    private static object inputStateLock = new object();
+    private static long heldModsMask = 0L;
+    private static int heldButtonsMask = 0;
+    private static int lastMouseX = 0;
+    private static int lastMouseY = 0;
 
     private static object hotkeyLock = new object();
     private static int hotkeyLive = 0;
@@ -44,16 +56,20 @@ internal static class MacCocoaInput {
         MacCocoaInput.fnKeyState = Interop.Symbol(MacCocoaInput.cgLib, "CGEventSourceKeyState");
         MacCocoaInput.fnFlagsState = Interop.Symbol(MacCocoaInput.cgLib, "CGEventSourceFlagsState");
         MacCocoaInput.fnCreateKeyEvent = Interop.Symbol(MacCocoaInput.cgLib, "CGEventCreateKeyboardEvent");
+        MacCocoaInput.fnSetUnicodeStr = Interop.Symbol(MacCocoaInput.cgLib, "CGEventKeyboardSetUnicodeString");
+        MacCocoaInput.fnSetEventFlags = Interop.Symbol(MacCocoaInput.cgLib, "CGEventSetFlags");
+        MacCocoaInput.fnCreateMouseEvent = Interop.Symbol(MacCocoaInput.cgLib, "CGEventCreateMouseEvent");
+        MacCocoaInput.fnCreateScroll2 = Interop.Symbol(MacCocoaInput.cgLib, "CGEventCreateScrollWheelEvent2");
+        MacCocoaInput.fnWarpCursor = Interop.Symbol(MacCocoaInput.cgLib, "CGWarpMouseCursorPosition");
+        MacCocoaInput.fnAssocCursor = Interop.Symbol(MacCocoaInput.cgLib, "CGAssociateMouseAndMouseCursorPosition");
         MacCocoaInput.fnPostEvent = Interop.Symbol(MacCocoaInput.cgLib, "CGEventPost");
-        MacCocoaInput.fnCreateNullEvent = Interop.Symbol(MacCocoaInput.cgLib, "CGEventCreate");
-        MacCocoaInput.fnGetLocation = Interop.Symbol(MacCocoaInput.cgLib, "CGEventGetLocation");
         if (MacCocoaInput.cfLib != (nint)0) {
             MacCocoaInput.fnCfRelease = Interop.Symbol(MacCocoaInput.cfLib, "CFRelease");
         }
         return true;
     }
 
-    private static int VkToMacKeyCode(int vk) {
+    public static int VkToMacKeyCode(int vk) {
         if (vk == 0x41) { return 0; }
         if (vk == 0x42) { return 11; }
         if (vk == 0x43) { return 8; }
@@ -102,24 +118,146 @@ internal static class MacCocoaInput {
         if (vk == 0x79) { return 109; }
         if (vk == 0x7A) { return 103; }
         if (vk == 0x7B) { return 111; }
-        if (vk == 0x0D) { return 36; }
-        if (vk == 0x09) { return 48; }
-        if (vk == 0x20) { return 49; }
-        if (vk == 0x08) { return 51; }
-        if (vk == 0x1B) { return 53; }
-        if (vk == 0x25) { return 123; }
-        if (vk == 0x27) { return 124; }
-        if (vk == 0x28) { return 125; }
-        if (vk == 0x26) { return 126; }
-        if (vk == 0x10 || vk == 0xA0) { return 56; }
-        if (vk == 0xA1) { return 60; }
-        if (vk == 0x11 || vk == 0xA2) { return 59; }
-        if (vk == 0xA3) { return 62; }
-        if (vk == 0x12 || vk == 0xA4) { return 58; }
-        if (vk == 0xA5) { return 61; }
-        if (vk == 0x5B) { return 55; }
-        if (vk == 0x5C) { return 54; }
+        if (vk == 0x7C) { return 105; } // F13
+        if (vk == 0x7D) { return 107; } // F14
+        if (vk == 0x7E) { return 113; } // F15
+        if (vk == 0x7F) { return 106; } // F16
+        if (vk == 0x80) { return 64; }  // F17
+        if (vk == 0x81) { return 79; }  // F18
+        if (vk == 0x82) { return 80; }  // F19
+        if (vk == 0x83) { return 90; }  // F20
+        if (vk == 0x0D) { return 36; }  // Return
+        if (vk == 0x09) { return 48; }  // Tab
+        if (vk == 0x20) { return 49; }  // Space
+        if (vk == 0x08) { return 51; }  // Backspace
+        if (vk == 0x1B) { return 53; }  // Escape
+        if (vk == 0x14) { return 57; }  // CapsLock
+        if (vk == 0x2E) { return 117; } // Forward Delete
+        if (vk == 0x24) { return 115; } // Home
+        if (vk == 0x23) { return 119; } // End
+        if (vk == 0x21) { return 116; } // PageUp
+        if (vk == 0x22) { return 121; } // PageDown
+        if (vk == 0x25) { return 123; } // Left
+        if (vk == 0x27) { return 124; } // Right
+        if (vk == 0x28) { return 125; } // Down
+        if (vk == 0x26) { return 126; } // Up
+        if (vk == 0x10 || vk == 0xA0) { return 56; } // LShift
+        if (vk == 0xA1) { return 60; }               // RShift
+        if (vk == 0x11 || vk == 0xA2) { return 59; } // LCtrl
+        if (vk == 0xA3) { return 62; }               // RCtrl
+        if (vk == 0x12 || vk == 0xA4) { return 58; } // LAlt (Option)
+        if (vk == 0xA5) { return 61; }               // RAlt
+        if (vk == 0x5B) { return 55; }               // LWin (Command)
+        if (vk == 0x5C) { return 54; }               // RWin
         return -1;
+    }
+
+    private static long ModifierFlagForVk(int vk) {
+        if (vk == 0x10 || vk == 0xA0 || vk == 0xA1) { return 0x00020000L; } // kCGEventFlagMaskShift
+        if (vk == 0x11 || vk == 0xA2 || vk == 0xA3) { return 0x00040000L; } // kCGEventFlagMaskControl
+        if (vk == 0x12 || vk == 0xA4 || vk == 0xA5) { return 0x00080000L; } // kCGEventFlagMaskAlternate
+        if (vk == 0x5B || vk == 0x5C) { return 0x00100000L; }               // kCGEventFlagMaskCommand
+        return 0L;
+    }
+
+    public static bool GetMousePos(out int x, out int y) {
+        int[] loc = MacDesktopBridge.MouseLocation();
+        if (loc != null && loc.Length >= 2) {
+            x = loc[0];
+            y = loc[1];
+            lock (MacCocoaInput.inputStateLock) {
+                MacCocoaInput.lastMouseX = x;
+                MacCocoaInput.lastMouseY = y;
+            }
+            return true;
+        }
+        lock (MacCocoaInput.inputStateLock) {
+            x = MacCocoaInput.lastMouseX;
+            y = MacCocoaInput.lastMouseY;
+        }
+        return false;
+    }
+
+    public static bool SetMousePos(int x, int y) {
+        if (!MacCocoaInput.EnsureCg() || MacCocoaInput.fnWarpCursor == (nint)0) { return false; }
+        int held = 0;
+        lock (MacCocoaInput.inputStateLock) {
+            MacCocoaInput.lastMouseX = x;
+            MacCocoaInput.lastMouseY = y;
+            held = MacCocoaInput.heldButtonsMask;
+        }
+        // CGPoint 在 arm64 (d0, d1) 与 x86_64 SysV (xmm0, xmm1) 下与双标量 (double, double) 寄存器 ABI 完全一致
+        NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnWarpCursor, (double)x, (double)y);
+        if (MacCocoaInput.fnAssocCursor != (nint)0) {
+            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnAssocCursor, 1);
+        }
+        if (MacCocoaInput.fnCreateMouseEvent != (nint)0 && MacCocoaInput.fnPostEvent != (nint)0) {
+            int evType = 5; // kCGEventMouseMoved
+            int cgBtn = 0;
+            if ((held & 1) != 0) { evType = 6; cgBtn = 0; }      // kCGEventLeftMouseDragged
+            else if ((held & 4) != 0) { evType = 7; cgBtn = 1; } // kCGEventRightMouseDragged
+            else if ((held & 2) != 0) { evType = 27; cgBtn = 2; } // kCGEventOtherMouseDragged
+            nint ev = NativeMemory.InvokeWithCC<nint>("c", MacCocoaInput.fnCreateMouseEvent, (nint)0, evType, (double)x, (double)y, cgBtn);
+            if (ev != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnPostEvent, 0, ev);
+                if (MacCocoaInput.fnCfRelease != (nint)0) {
+                    NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnCfRelease, ev);
+                }
+            }
+        }
+        return true;
+    }
+
+    public static bool PostMouseButton(int button, int isDown) {
+        if (button < 0 || button > 4) { throw new ArgumentException("invalid mouse button"); }
+        if (!MacCocoaInput.EnsureCg() || MacCocoaInput.fnCreateMouseEvent == (nint)0 || MacCocoaInput.fnPostEvent == (nint)0) {
+            return false;
+        }
+        int mx = 0;
+        int my = 0;
+        MacCocoaInput.GetMousePos(out mx, out my);
+
+        int evType = 0;
+        int cgBtn = 0;
+        if (button == 0) {
+            evType = isDown != 0 ? 1 : 2; // LeftDown / LeftUp
+            cgBtn = 0;
+        } else if (button == 2) {
+            evType = isDown != 0 ? 3 : 4; // RightDown / RightUp
+            cgBtn = 1;
+        } else {
+            evType = isDown != 0 ? 25 : 26; // OtherMouseDown / OtherMouseUp
+            cgBtn = button == 1 ? 2 : button; // Middle=2, X1=3, X2=4
+        }
+
+        lock (MacCocoaInput.inputStateLock) {
+            int bit = 1 << button;
+            if (isDown != 0) { MacCocoaInput.heldButtonsMask = MacCocoaInput.heldButtonsMask | bit; }
+            else { MacCocoaInput.heldButtonsMask = MacCocoaInput.heldButtonsMask & (~bit); }
+        }
+
+        nint ev = NativeMemory.InvokeWithCC<nint>("c", MacCocoaInput.fnCreateMouseEvent, (nint)0, evType, (double)mx, (double)my, cgBtn);
+        if (ev == (nint)0) { return false; }
+        NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnPostEvent, 0, ev);
+        if (MacCocoaInput.fnCfRelease != (nint)0) {
+            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnCfRelease, ev);
+        }
+        return true;
+    }
+
+    public static bool PostMouseWheel(int notches) {
+        if (notches == 0) { return true; }
+        if (!MacCocoaInput.EnsureCg() || MacCocoaInput.fnCreateScroll2 == (nint)0 || MacCocoaInput.fnPostEvent == (nint)0) {
+            return false;
+        }
+        // 非可变参数 CGEventCreateScrollWheelEvent2(source, kCGScrollEventUnitLine=1, wheelCount=1, wheel1, 0, 0)
+        nint ev = NativeMemory.InvokeWithCC<nint>("c", MacCocoaInput.fnCreateScroll2, (nint)0, 1, 1, notches, 0, 0);
+        if (ev == (nint)0) { return false; }
+        NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnPostEvent, 0, ev);
+        if (MacCocoaInput.fnCfRelease != (nint)0) {
+            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnCfRelease, ev);
+        }
+        return true;
     }
 
     public static int IsMouseDown(int button) {
@@ -154,13 +292,78 @@ internal static class MacCocoaInput {
         }
         int code = MacCocoaInput.VkToMacKeyCode(vk);
         if (code < 0) { return 0; }
+        long modBit = MacCocoaInput.ModifierFlagForVk(vk);
+        long activeFlags = 0L;
+        lock (MacCocoaInput.inputStateLock) {
+            if (modBit != 0L) {
+                if (isDown != 0) { MacCocoaInput.heldModsMask = MacCocoaInput.heldModsMask | modBit; }
+                else { MacCocoaInput.heldModsMask = MacCocoaInput.heldModsMask & (~modBit); }
+            }
+            activeFlags = MacCocoaInput.heldModsMask;
+        }
         nint ev = NativeMemory.InvokeWithCC<nint>("c", MacCocoaInput.fnCreateKeyEvent, (nint)0, code, isDown != 0 ? 1 : 0);
         if (ev == (nint)0) { return 0; }
+        if (activeFlags != 0L && MacCocoaInput.fnSetEventFlags != (nint)0) {
+            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnSetEventFlags, ev, activeFlags);
+        }
         NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnPostEvent, 0, ev); // kCGHIDEventTap = 0
         if (MacCocoaInput.fnCfRelease != (nint)0) {
             NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnCfRelease, ev);
         }
         return 1;
+    }
+
+    public static bool PostUnicodeText(string text) {
+        if (text == null || text.Length == 0) { return true; }
+        if (!MacCocoaInput.EnsureCg() || MacCocoaInput.fnCreateKeyEvent == (nint)0
+            || MacCocoaInput.fnSetUnicodeStr == (nint)0 || MacCocoaInput.fnPostEvent == (nint)0) {
+            return false;
+        }
+        long activeFlags = 0L;
+        lock (MacCocoaInput.inputStateLock) {
+            activeFlags = MacCocoaInput.heldModsMask;
+        }
+        nint uniBuf = NativeMemory.Alloc(8); // up to 2 UTF-16 code units per scalar
+        if (uniBuf == (nint)0) { return false; }
+        try {
+            int i = 0;
+            int len = text.Length;
+            while (i < len) {
+                long res = Encoding.DecodeCodePointFast(text, i);
+                int w = (int)(res >> 32);
+                if (w <= 0) { break; }
+                int cp = (int)(res & 0xFFFFFFFFL);
+                i = i + w;
+                if (cp <= 0) { continue; }
+
+                long unitCount = 1L;
+                if (cp <= 0xFFFF) {
+                    Marshal.WriteInt16(uniBuf, (short)cp);
+                } else {
+                    int cu = cp - 0x10000;
+                    Marshal.WriteInt16(uniBuf, (short)(0xD800 + (cu >> 10)));
+                    Marshal.WriteInt16(uniBuf + 2, (short)(0xDC00 + (cu & 0x3FF)));
+                    unitCount = 2L;
+                }
+
+                for (int down = 1; down >= 0; down = down - 1) {
+                    nint ev = NativeMemory.InvokeWithCC<nint>("c", MacCocoaInput.fnCreateKeyEvent, (nint)0, 0, down);
+                    if (ev != (nint)0) {
+                        NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnSetUnicodeStr, ev, unitCount, uniBuf);
+                        if (activeFlags != 0L && MacCocoaInput.fnSetEventFlags != (nint)0) {
+                            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnSetEventFlags, ev, activeFlags);
+                        }
+                        NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnPostEvent, 0, ev);
+                        if (MacCocoaInput.fnCfRelease != (nint)0) {
+                            NativeMemory.InvokeWithCC<int>("c", MacCocoaInput.fnCfRelease, ev);
+                        }
+                    }
+                }
+            }
+            return true;
+        } finally {
+            NativeMemory.Free(uniBuf);
+        }
     }
 
     private static int ReadCurrentMods() {

@@ -78,6 +78,11 @@ public class MessageBox {
     // 返回用户是否选择了肯定按钮。
     private static bool Posix(string text, string caption, int kind) {
         #if MACOS
+        bool hasNative = false;
+        bool nativeAccepted = MacDesktopBridge.ShowAlertDialog(caption, text, kind, out hasNative);
+        if (hasNative) {
+            return nativeAccepted && kind != 0;
+        }
         string buttons = "buttons {\"OK\"} default button 1";
         if (kind == 1) {
             buttons = "buttons {\"No\", \"Yes\"} default button 2";
@@ -87,7 +92,6 @@ public class MessageBox {
         string script = "display dialog \"" + MessageBox.OsaQuote(text)
             + "\" with title \"" + MessageBox.OsaQuote(caption) + "\" "
             + buttons;
-        // osascript 在用户选否/取消时以非零退出（user canceled）
         return MessageBox.RunOsa(script) && kind != 0;
         #else
         if (MessageBox.Have("zenity")) {

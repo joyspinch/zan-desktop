@@ -407,5 +407,206 @@ internal static class MacDesktopBridge {
             MacDesktopBridge.PoolPop(pool);
         }
     }
+
+    private static string ReadNsStr(nint nsStr) {
+        if (nsStr == (nint)0) { return ""; }
+        nint cstr = MacDesktopBridge.Msg0(nsStr, MacDesktopBridge.Sel("UTF8String"));
+        if (cstr == (nint)0) { return ""; }
+        return Marshal.PtrToStringUtf8(cstr) ?? "";
+    }
+
+    // 进程内枚举可见顶层窗口 ID（layer == 0），支持按 PID、进程名或标题子串过滤；零 osascript 调用。
+    public static List<nint> EnumWindowIds(int filterPid, string filterOwner, string filterTitle) {
+        List<nint> outIds = new List<nint>();
+        if (!MacDesktopBridge.EnsureLoaded() || MacDesktopBridge.fnCgWindowListCopy == (nint)0) {
+            return outIds;
+        }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint cgList = (nint)0;
+        try {
+            // kCGWindowListOptionOnScreenOnly(1) | kCGWindowListExcludeDesktopElements(16) = 17
+            cgList = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnCgWindowListCopy, 17, 0);
+            if (cgList == (nint)0) { return outIds; }
+            long count = MacDesktopBridge.MsgLong0(cgList, MacDesktopBridge.Sel("count"));
+            nint selAt = MacDesktopBridge.Sel("objectAtIndex:");
+            nint selKey = MacDesktopBridge.Sel("objectForKey:");
+            nint selInt = MacDesktopBridge.Sel("intValue");
+
+            nint kLayer = MacDesktopBridge.NsStr("kCGWindowLayer");
+            nint kWinNum = MacDesktopBridge.NsStr("kCGWindowNumber");
+            nint kPid = MacDesktopBridge.NsStr("kCGWindowOwnerPID");
+            nint kOwner = MacDesktopBridge.NsStr("kCGWindowOwnerName");
+            nint kName = MacDesktopBridge.NsStr("kCGWindowName");
+
+            string wantOwner = filterOwner != null ? filterOwner : "";
+            string wantTitle = filterTitle != null ? filterTitle : "";
+
+            for (long i = 0L; i < count; i = i + 1L) {
+                nint w = MacDesktopBridge.Msg1(cgList, selAt, (nint)i);
+                if (w == (nint)0) { continue; }
+                nint vLayer = MacDesktopBridge.Msg1(w, selKey, kLayer);
+                if (vLayer == (nint)0 || MacDesktopBridge.MsgInt0(vLayer, selInt) != 0) { continue; }
+                if (filterPid > 0) {
+                    nint vPid = MacDesktopBridge.Msg1(w, selKey, kPid);
+                    if (vPid == (nint)0 || MacDesktopBridge.MsgInt0(vPid, selInt) != filterPid) { continue; }
+                }
+                if (wantOwner.Length > 0) {
+                    string owner = MacDesktopBridge.ReadNsStr(MacDesktopBridge.Msg1(w, selKey, kOwner));
+                    if (!owner.Contains(wantOwner)) { continue; }
+                }
+                if (wantTitle.Length > 0) {
+                    string title = MacDesktopBridge.ReadNsStr(MacDesktopBridge.Msg1(w, selKey, kName));
+                    string owner = MacDesktopBridge.ReadNsStr(MacDesktopBridge.Msg1(w, selKey, kOwner));
+                    if (!title.Contains(wantTitle) && !owner.Contains(wantTitle)) { continue; }
+                }
+                nint vNum = MacDesktopBridge.Msg1(w, selKey, kWinNum);
+                int wid = vNum != (nint)0 ? MacDesktopBridge.MsgInt0(vNum, selInt) : 0;
+                if (wid > 0) { outIds.Add((nint)wid); }
+            }
+            return outIds;
+        } finally {
+            if (cgList != (nint)0 && MacDesktopBridge.fnCfRelease != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCfRelease, cgList);
+            }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 按窗口号查询单个窗口几何与归属：[found(1), ownerPid, x, y, w, h, onScreen(0/1)]；未命中返回 null。
+    public static int[] QueryWindowById(int winId) {
+        if (winId <= 0 || !MacDesktopBridge.EnsureLoaded() || MacDesktopBridge.fnCgWindowListCopy == (nint)0) {
+            return null;
+        }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint cgList = (nint)0;
+        try {
+            // kCGWindowListOptionIncludingWindow(8) -> 单窗口精准查询
+            cgList = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnCgWindowListCopy, 8, winId);
+            if (cgList == (nint)0) { return null; }
+            long count = MacDesktopBridge.MsgLong0(cgList, MacDesktopBridge.Sel("count"));
+            if (count <= 0L) { return null; }
+            nint w = MacDesktopBridge.Msg1(cgList, MacDesktopBridge.Sel("objectAtIndex:"), (nint)0);
+            if (w == (nint)0) { return null; }
+
+            nint selKey = MacDesktopBridge.Sel("objectForKey:");
+            nint selInt = MacDesktopBridge.Sel("intValue");
+            nint selDbl = MacDesktopBridge.Sel("doubleValue");
+
+            nint vNum = MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowNumber"));
+            if (vNum == (nint)0 || MacDesktopBridge.MsgInt0(vNum, selInt) != winId) { return null; }
+
+            nint vPid = MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowOwnerPID"));
+            int pid = vPid != (nint)0 ? MacDesktopBridge.MsgInt0(vPid, selInt) : 0;
+            nint vOn = MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowIsOnscreen"));
+            int onScr = vOn != (nint)0 ? (MacDesktopBridge.MsgInt0(vOn, selInt) != 0 ? 1 : 0) : 0;
+
+            int x = 0; int y = 0; int ww = 0; int wh = 0;
+            nint b = MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowBounds"));
+            if (b != (nint)0) {
+                nint vx = MacDesktopBridge.Msg1(b, selKey, MacDesktopBridge.NsStr("X"));
+                nint vy = MacDesktopBridge.Msg1(b, selKey, MacDesktopBridge.NsStr("Y"));
+                nint vw = MacDesktopBridge.Msg1(b, selKey, MacDesktopBridge.NsStr("Width"));
+                nint vh = MacDesktopBridge.Msg1(b, selKey, MacDesktopBridge.NsStr("Height"));
+                if (vx != (nint)0) { x = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vx, selDbl)); }
+                if (vy != (nint)0) { y = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vy, selDbl)); }
+                if (vw != (nint)0) { ww = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vw, selDbl)); }
+                if (vh != (nint)0) { wh = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vh, selDbl)); }
+            }
+            int[] res = new int[7];
+            res[0] = 1;
+            res[1] = pid;
+            res[2] = x;
+            res[3] = y;
+            res[4] = ww;
+            res[5] = wh;
+            res[6] = onScr;
+            return res;
+        } finally {
+            if (cgList != (nint)0 && MacDesktopBridge.fnCfRelease != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCfRelease, cgList);
+            }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 读取窗口标题（ownerOnly=false，无标题权限时回退进程名）或所属进程名（ownerOnly=true）。
+    public static string QueryWindowText(int winId, bool ownerOnly) {
+        if (winId <= 0 || !MacDesktopBridge.EnsureLoaded() || MacDesktopBridge.fnCgWindowListCopy == (nint)0) {
+            return "";
+        }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint cgList = (nint)0;
+        try {
+            cgList = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnCgWindowListCopy, 8, winId);
+            if (cgList == (nint)0 || MacDesktopBridge.MsgLong0(cgList, MacDesktopBridge.Sel("count")) <= 0L) {
+                return "";
+            }
+            nint w = MacDesktopBridge.Msg1(cgList, MacDesktopBridge.Sel("objectAtIndex:"), (nint)0);
+            if (w == (nint)0) { return ""; }
+            nint selKey = MacDesktopBridge.Sel("objectForKey:");
+            string owner = MacDesktopBridge.ReadNsStr(MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowOwnerName")));
+            if (ownerOnly) { return owner; }
+            string title = MacDesktopBridge.ReadNsStr(MacDesktopBridge.Msg1(w, selKey, MacDesktopBridge.NsStr("kCGWindowName")));
+            return title.Length > 0 ? title : owner;
+        } finally {
+            if (cgList != (nint)0 && MacDesktopBridge.fnCfRelease != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCfRelease, cgList);
+            }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 进程内激活目标窗口所属应用至前台（NSRunningApplication activateWithOptions:）。
+    public static bool ActivateWindowOwner(int winId) {
+        int[] info = MacDesktopBridge.QueryWindowById(winId);
+        if (info == null || info[1] <= 0) { return false; }
+        nint pool = MacDesktopBridge.PoolPush();
+        try {
+            nint cls = MacDesktopBridge.Cls("NSRunningApplication");
+            nint selLookup = MacDesktopBridge.Sel("runningApplicationWithProcessIdentifier:");
+            if (cls == (nint)0 || selLookup == (nint)0) { return false; }
+            nint app = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, cls, selLookup, info[1]);
+            if (app == (nint)0) { return false; }
+            // NSApplicationActivateIgnoringOtherApps = 2
+            int ok = NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, app, MacDesktopBridge.Sel("activateWithOptions:"), 2L);
+            return (ok & 255) != 0;
+        } finally {
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 进程内原生系统提示框（CFUserNotificationDisplayAlert，任意线程可用，零 osascript/零临时文件）。
+    // kind: 0=OK, 1=Yes/No, 2=OK/Cancel。返回 true=肯定按钮，false=否定/取消，不可用时 hasResult=false。
+    public static bool ShowAlertDialog(string caption, string text, int kind, out bool hasResult) {
+        hasResult = false;
+        if (!MacDesktopBridge.EnsureLoaded() || MacDesktopBridge.cfLib == (nint)0) { return false; }
+        nint fnAlert = Interop.Symbol(MacDesktopBridge.cfLib, "CFUserNotificationDisplayAlert");
+        if (fnAlert == (nint)0) { return false; }
+
+        nint pool = MacDesktopBridge.PoolPush();
+        nint respBuf = NativeMemory.Alloc(8);
+        try {
+            if (respBuf == (nint)0) { return false; }
+            Marshal.WriteInt64(respBuf, 0L);
+            nint hdr = MacDesktopBridge.NsStr(caption != null ? caption : "");
+            nint msg = MacDesktopBridge.NsStr(text != null ? text : "");
+            nint defBtn = MacDesktopBridge.NsStr(kind == 1 ? "Yes" : "OK");
+            nint altBtn = kind == 0 ? (nint)0 : MacDesktopBridge.NsStr(kind == 1 ? "No" : "Cancel");
+            // kCFUserNotificationPlainAlertLevel = 3
+            int rc = NativeMemory.InvokeWithCC<int>(
+                "c", fnAlert,
+                0.0, 3L, (nint)0, (nint)0, (nint)0,
+                hdr, msg, defBtn, altBtn, (nint)0, respBuf);
+            if (rc != 0) { return false; }
+            hasResult = true;
+            if (kind == 0) { return true; }
+            long resp = Marshal.ReadInt64(respBuf);
+            // kCFUserNotificationDefaultResponse = 0
+            return (resp & 3L) == 0L;
+        } finally {
+            if (respBuf != (nint)0) { NativeMemory.Free(respBuf); }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
 }
 #endif
