@@ -315,21 +315,36 @@ public class Cpu {
         return v;
     }
 
-    // kern.cp_time 的五个 tick 计数（user/nice/system/idle/irq）；
-    // 读取失败时全 0。
+    [DllImport("crt", EntryPoint = "mach_host_self")]
+    private static extern int MachHostSelf();
+
+    [DllImport("crt", EntryPoint = "host_statistics")]
+    private static extern int HostStatistics(int host, int flavor, nint infoOut,
+                                             nint countInOut);
+
+    // Mach host_statistics(HOST_CPU_LOAD_INFO = 3, count = 4) 的 tick 计数；
+    // 返回 [user, nice, system, idle, 0] 与 Usage() 索引约定一致；失败时全 0。
     private static long[] CpTime() {
         long[] r = new long[5];
-        nint buf = NativeMemory.Alloc(40);
-        nint len = NativeMemory.Alloc(8);
+        nint buf = NativeMemory.Alloc(16);
+        nint cnt = NativeMemory.Alloc(4);
         try {
-            new Span<long>(len, 1)[0] = 40;
-            if (Cpu.SysctlByName("kern.cp_time", buf, len, 0, 0) == 0) {
-                Span<long> q = new Span<long>(buf, 5);
-                for (int i = 0; i < 5; i = i + 1) { r[i] = q[i]; }
+            if (buf != 0 && cnt != 0) {
+                NativeMemory.Fill(buf, 0, 16);
+                new Span<int>(cnt, 1)[0] = 4; // HOST_CPU_LOAD_INFO_COUNT
+                if (Cpu.HostStatistics(Cpu.MachHostSelf(), 3 /* HOST_CPU_LOAD_INFO */, buf, cnt) == 0) {
+                    Span<int> t = new Span<int>(buf, 4);
+                    // CPU_STATE_USER=0, CPU_STATE_SYSTEM=1, CPU_STATE_IDLE=2, CPU_STATE_NICE=3
+                    r[0] = t[0] & 0xFFFFFFFFL;
+                    r[1] = t[3] & 0xFFFFFFFFL;
+                    r[2] = t[1] & 0xFFFFFFFFL;
+                    r[3] = t[2] & 0xFFFFFFFFL;
+                    r[4] = 0;
+                }
             }
         } finally {
-            NativeMemory.Free(buf);
-            NativeMemory.Free(len);
+            if (buf != 0) { NativeMemory.Free(buf); }
+            if (cnt != 0) { NativeMemory.Free(cnt); }
         }
         return r;
     }

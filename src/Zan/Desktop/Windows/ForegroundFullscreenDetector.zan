@@ -81,38 +81,8 @@ public static class ForegroundFullscreenDetector {
             NativeMemory.Free(mi);
         }
         #elif MACOS
-        string script = "ObjC.import('AppKit'); ObjC.import('CoreGraphics');\n"
-            + "var screens = $.NSScreen.screens;\n"
-            + "if (Number(screens.count) == 0) { '0'; } else {\n"
-            + "  var app = $.NSWorkspace.sharedWorkspace.frontmostApplication;\n"
-            + "  if (app.isNil()) { '0'; } else {\n"
-            + "    var pid = Number(app.processIdentifier);\n"
-            + "    var list = ObjC.castRefToObject($.CGWindowListCopyWindowInfo(17, 0));\n"
-            + "    var hit = false;\n"
-            + "    var mainId = Number($.CGMainDisplayID());\n"
-            + "    var mb = $.CGDisplayBounds(mainId);\n"
-            + "    var mw = Number(mb.size.width); var mh = Number(mb.size.height);\n"
-            + "    for (var i = 0; i < Number(list.count); i++) {\n"
-            + "      var w = list.objectAtIndex(i);\n"
-            + "      if (Number(w.objectForKey('kCGWindowOwnerPID').intValue) != pid) { continue; }\n"
-            + "      if (Number(w.objectForKey('kCGWindowLayer').intValue) != 0) { continue; }\n"
-            + "      var b = w.objectForKey('kCGWindowBounds');\n"
-            + "      if (!b.isNil()) {\n"
-            + "        var ww = Number(b.objectForKey('Width').doubleValue);\n"
-            + "        var wh = Number(b.objectForKey('Height').doubleValue);\n"
-            + "        if (mw > 0 && mh > 0 && ww >= mw && wh >= mh) { hit = true; break; }\n"
-            + "      }\n"
-            + "    }\n"
-            + "    hit ? '1' : '0';\n"
-            + "  }\n"
-            + "}";
-        List<string> args = new List<string>();
-        args.Add("-l");
-        args.Add("JavaScript");
-        args.Add("-e");
-        args.Add(script);
-        ProcessResult r = Process.CaptureSafe("/usr/bin/osascript", args);
-        return r.exitCode == 0 && r.Text().Trim() == "1";
+        int[] w = MacDesktopBridge.FrontmostWindow(0);
+        return w != null && w[5] > 0 && w[6] > 0 && w[3] >= w[5] && w[4] >= w[6];
         #elif LINUX && !ANDROID && !OHOS
         List<string> a1 = new List<string>();
         a1.Add("-root");

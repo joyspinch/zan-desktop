@@ -44,9 +44,12 @@ public class GlobalHotkeyRegistry {
         #if WINDOWS
         int ok = WinRegisterHotKey(this.targetHwnd, id, modifiers, virtualKey);
         if (ok == 0) { return false; }
-        #endif
         this.registeredIds.Add(id);
         return true;
+        #else
+        // 仅 Windows 有 HWND 绑定热键消息循环；跨平台全局热键请使用 Zan.Desktop.Input.Hotkey.RegisterSlot。
+        return false;
+        #endif
     }
 
     // 注销单个全局热键。

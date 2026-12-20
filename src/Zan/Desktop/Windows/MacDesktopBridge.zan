@@ -1,0 +1,411 @@
+#if MACOS
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+namespace Zan.Desktop.Windows;
+
+// macOS 进程内 AppKit / CoreGraphics 原生桥接（动态加载系统框架，零 osascript 子进程，零 C 驱动依赖）。
+internal static class MacDesktopBridge {
+    private static bool loaded = false;
+    private static nint objcLib = (nint)0;
+    private static nint appKitLib = (nint)0;
+    private static nint cgLib = (nint)0;
+    private static nint cfLib = (nint)0;
+
+    private static nint fnObjcGetClass = (nint)0;
+    private static nint fnSelRegisterName = (nint)0;
+    private static nint fnObjcMsgSend = (nint)0;
+    private static nint fnPoolPush = (nint)0;
+    private static nint fnPoolPop = (nint)0;
+
+    private static nint fnCgMainDisplayId = (nint)0;
+    private static nint fnCgPixelsWide = (nint)0;
+    private static nint fnCgPixelsHigh = (nint)0;
+    private static nint fnCgCopyDisplayMode = (nint)0;
+    private static nint fnCgModeRefreshRate = (nint)0;
+    private static nint fnCgModeRelease = (nint)0;
+    private static nint fnCgWindowListCopy = (nint)0;
+    private static nint fnNsBitsPerPixel = (nint)0;
+    private static nint fnCfRelease = (nint)0;
+
+    private static bool EnsureLoaded() {
+        if (MacDesktopBridge.loaded) { return MacDesktopBridge.fnObjcMsgSend != (nint)0; }
+        MacDesktopBridge.loaded = true;
+        MacDesktopBridge.objcLib = Interop.Load("/usr/lib/libobjc.A.dylib");
+        MacDesktopBridge.appKitLib = Interop.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
+        MacDesktopBridge.cgLib = Interop.Load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics");
+        MacDesktopBridge.cfLib = Interop.Load("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation");
+        if (MacDesktopBridge.objcLib == (nint)0 || MacDesktopBridge.appKitLib == (nint)0) { return false; }
+
+        MacDesktopBridge.fnObjcGetClass = Interop.Symbol(MacDesktopBridge.objcLib, "objc_getClass");
+        MacDesktopBridge.fnSelRegisterName = Interop.Symbol(MacDesktopBridge.objcLib, "sel_registerName");
+        MacDesktopBridge.fnObjcMsgSend = Interop.Symbol(MacDesktopBridge.objcLib, "objc_msgSend");
+        MacDesktopBridge.fnPoolPush = Interop.Symbol(MacDesktopBridge.objcLib, "objc_autoreleasePoolPush");
+        MacDesktopBridge.fnPoolPop = Interop.Symbol(MacDesktopBridge.objcLib, "objc_autoreleasePoolPop");
+        MacDesktopBridge.fnNsBitsPerPixel = Interop.Symbol(MacDesktopBridge.appKitLib, "NSBitsPerPixelFromDepth");
+
+        if (MacDesktopBridge.cgLib != (nint)0) {
+            MacDesktopBridge.fnCgMainDisplayId = Interop.Symbol(MacDesktopBridge.cgLib, "CGMainDisplayID");
+            MacDesktopBridge.fnCgPixelsWide = Interop.Symbol(MacDesktopBridge.cgLib, "CGDisplayPixelsWide");
+            MacDesktopBridge.fnCgPixelsHigh = Interop.Symbol(MacDesktopBridge.cgLib, "CGDisplayPixelsHigh");
+            MacDesktopBridge.fnCgCopyDisplayMode = Interop.Symbol(MacDesktopBridge.cgLib, "CGDisplayCopyDisplayMode");
+            MacDesktopBridge.fnCgModeRefreshRate = Interop.Symbol(MacDesktopBridge.cgLib, "CGDisplayModeGetRefreshRate");
+            MacDesktopBridge.fnCgModeRelease = Interop.Symbol(MacDesktopBridge.cgLib, "CGDisplayModeRelease");
+            MacDesktopBridge.fnCgWindowListCopy = Interop.Symbol(MacDesktopBridge.cgLib, "CGWindowListCopyWindowInfo");
+        }
+        if (MacDesktopBridge.cfLib != (nint)0) {
+            MacDesktopBridge.fnCfRelease = Interop.Symbol(MacDesktopBridge.cfLib, "CFRelease");
+        }
+        return MacDesktopBridge.fnObjcMsgSend != (nint)0;
+    }
+
+    private static nint PoolPush() {
+        if (MacDesktopBridge.fnPoolPush == (nint)0) { return (nint)0; }
+        return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnPoolPush);
+    }
+
+    private static void PoolPop(nint pool) {
+        if (pool != (nint)0 && MacDesktopBridge.fnPoolPop != (nint)0) {
+            NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnPoolPop, pool);
+        }
+    }
+
+    private static nint Cls(string name) {
+        if (MacDesktopBridge.fnObjcGetClass == (nint)0) { return (nint)0; }
+        nint p = Marshal.StringToHGlobalUtf8(name);
+        if (p == (nint)0) { return (nint)0; }
+        try {
+            return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcGetClass, p);
+        } finally {
+            Marshal.FreeHGlobal(p);
+        }
+    }
+
+    private static nint Sel(string name) {
+        if (MacDesktopBridge.fnSelRegisterName == (nint)0) { return (nint)0; }
+        nint p = Marshal.StringToHGlobalUtf8(name);
+        if (p == (nint)0) { return (nint)0; }
+        try {
+            return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnSelRegisterName, p);
+        } finally {
+            Marshal.FreeHGlobal(p);
+        }
+    }
+
+    private static nint NsStr(string text) {
+        nint cls = MacDesktopBridge.Cls("NSString");
+        nint sel = MacDesktopBridge.Sel("stringWithUTF8String:");
+        if (cls == (nint)0 || sel == (nint)0) { return (nint)0; }
+        nint utf8 = Marshal.StringToHGlobalUtf8(text != null ? text : "");
+        if (utf8 == (nint)0) { return (nint)0; }
+        try {
+            return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, cls, sel, utf8);
+        } finally {
+            Marshal.FreeHGlobal(utf8);
+        }
+    }
+
+    private static nint Msg0(nint obj, nint sel) {
+        if (obj == (nint)0 || sel == (nint)0) { return (nint)0; }
+        return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
+    }
+
+    private static nint Msg1(nint obj, nint sel, nint a1) {
+        if (obj == (nint)0 || sel == (nint)0) { return (nint)0; }
+        return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel, a1);
+    }
+
+    private static int MsgInt0(nint obj, nint sel) {
+        if (obj == (nint)0 || sel == (nint)0) { return 0; }
+        return NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
+    }
+
+    private static long MsgLong0(nint obj, nint sel) {
+        if (obj == (nint)0 || sel == (nint)0) { return 0L; }
+        return NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
+    }
+
+    private static double MsgDouble0(nint obj, nint sel) {
+        if (obj == (nint)0 || sel == (nint)0) { return 0.0; }
+        return NativeMemory.InvokeWithCC<double>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
+    }
+
+    // 通过 NSInvocation 调用返回结构体（NSPoint / NSRect）的零参 ObjC 方法，避免结构值返回 ABI 问题。
+    private static bool InvokeStruct(nint target, string selectorName, nint outBuf) {
+        if (target == (nint)0 || outBuf == (nint)0) { return false; }
+        nint sel = MacDesktopBridge.Sel(selectorName);
+        nint sig = MacDesktopBridge.Msg1(target, MacDesktopBridge.Sel("methodSignatureForSelector:"), sel);
+        if (sig == (nint)0) { return false; }
+        nint invCls = MacDesktopBridge.Cls("NSInvocation");
+        nint inv = MacDesktopBridge.Msg1(invCls, MacDesktopBridge.Sel("invocationWithMethodSignature:"), sig);
+        if (inv == (nint)0) { return false; }
+        MacDesktopBridge.Msg1(inv, MacDesktopBridge.Sel("setTarget:"), target);
+        MacDesktopBridge.Msg1(inv, MacDesktopBridge.Sel("setSelector:"), sel);
+        MacDesktopBridge.Msg0(inv, MacDesktopBridge.Sel("invoke"));
+        MacDesktopBridge.Msg1(inv, MacDesktopBridge.Sel("getReturnValue:"), outBuf);
+        return true;
+    }
+
+    private static int RoundToInt(double v) {
+        if (v >= 0.0) { return (int)(v + 0.5); }
+        return (int)(v - 0.5);
+    }
+
+    // 枚举所有活动屏幕（主屏排首位）；失败返回空列表。
+    public static List<MacScreenSnap> Screens() {
+        List<MacScreenSnap> list = new List<MacScreenSnap>();
+        if (!MacDesktopBridge.EnsureLoaded()) { return list; }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint rectBuf = NativeMemory.Alloc(32);
+        try {
+            if (rectBuf == (nint)0) { return list; }
+            nint scCls = MacDesktopBridge.Cls("NSScreen");
+            nint arr = MacDesktopBridge.Msg0(scCls, MacDesktopBridge.Sel("screens"));
+            if (arr == (nint)0) { return list; }
+            long count = MacDesktopBridge.MsgLong0(arr, MacDesktopBridge.Sel("count"));
+            if (count <= 0L) { return list; }
+
+            int mainId = MacDesktopBridge.fnCgMainDisplayId != (nint)0
+                ? NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCgMainDisplayId)
+                : 0;
+
+            nint selObjAt = MacDesktopBridge.Sel("objectAtIndex:");
+            nint selDevDesc = MacDesktopBridge.Sel("deviceDescription");
+            nint selObjForKey = MacDesktopBridge.Sel("objectForKey:");
+            nint selUIntVal = MacDesktopBridge.Sel("unsignedIntValue");
+            nint selScale = MacDesktopBridge.Sel("backingScaleFactor");
+            nint selDepth = MacDesktopBridge.Sel("depth");
+            nint keyScreenNum = MacDesktopBridge.NsStr("NSScreenNumber");
+
+            // 先读主屏高度，用于将 Cocoa 左下角坐标转换为顶部坐标系
+            double mainH = 0.0;
+            nint sc0 = MacDesktopBridge.Msg1(arr, selObjAt, (nint)0);
+            if (sc0 != (nint)0) {
+                NativeMemory.Fill(rectBuf, 0, 32);
+                if (MacDesktopBridge.InvokeStruct(sc0, "frame", rectBuf)) {
+                    mainH = new Span<double>(rectBuf, 4)[3];
+                }
+            }
+
+            for (long i = 0L; i < count; i = i + 1L) {
+                nint sc = MacDesktopBridge.Msg1(arr, selObjAt, (nint)i);
+                if (sc == (nint)0) { continue; }
+                nint desc = MacDesktopBridge.Msg0(sc, selDevDesc);
+                nint num = MacDesktopBridge.Msg1(desc, selObjForKey, keyScreenNum);
+                int did = num != (nint)0 ? MacDesktopBridge.MsgInt0(num, selUIntVal) : (int)i;
+
+                MacScreenSnap snap = new MacScreenSnap();
+                snap.displayId = did;
+                snap.name = "Display " + Convert.ToString(did);
+                snap.primary = (mainId != 0 ? (did == mainId) : (i == 0L));
+
+                NativeMemory.Fill(rectBuf, 0, 32);
+                if (MacDesktopBridge.InvokeStruct(sc, "frame", rectBuf)) {
+                    Span<double> f = new Span<double>(rectBuf, 4);
+                    snap.frameX = MacDesktopBridge.RoundToInt(f[0]);
+                    snap.frameY = MacDesktopBridge.RoundToInt(mainH - f[1] - f[3]);
+                    snap.frameW = MacDesktopBridge.RoundToInt(f[2]);
+                    snap.frameH = MacDesktopBridge.RoundToInt(f[3]);
+                }
+
+                NativeMemory.Fill(rectBuf, 0, 32);
+                if (MacDesktopBridge.InvokeStruct(sc, "visibleFrame", rectBuf)) {
+                    Span<double> vf = new Span<double>(rectBuf, 4);
+                    snap.visX = MacDesktopBridge.RoundToInt(vf[0]);
+                    snap.visY = MacDesktopBridge.RoundToInt(mainH - vf[1] - vf[3]);
+                    snap.visW = MacDesktopBridge.RoundToInt(vf[2]);
+                    snap.visH = MacDesktopBridge.RoundToInt(vf[3]);
+                }
+
+                double scale = MacDesktopBridge.MsgDouble0(sc, selScale);
+                if (scale <= 0.0) { scale = 1.0; }
+                snap.dpi = MacDesktopBridge.RoundToInt(96.0 * scale);
+
+                if (MacDesktopBridge.fnCgPixelsWide != (nint)0 && MacDesktopBridge.fnCgPixelsHigh != (nint)0 && did != 0) {
+                    snap.pixelW = (int)NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnCgPixelsWide, did);
+                    snap.pixelH = (int)NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnCgPixelsHigh, did);
+                }
+                if (snap.pixelW <= 0) { snap.pixelW = snap.frameW; }
+                if (snap.pixelH <= 0) { snap.pixelH = snap.frameH; }
+
+                int depth = MacDesktopBridge.MsgInt0(sc, selDepth);
+                if (MacDesktopBridge.fnNsBitsPerPixel != (nint)0) {
+                    snap.bitsPerPixel = (int)NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnNsBitsPerPixel, depth);
+                }
+
+                if (MacDesktopBridge.fnCgCopyDisplayMode != (nint)0 && did != 0) {
+                    nint mode = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnCgCopyDisplayMode, did);
+                    if (mode != (nint)0) {
+                        try {
+                            if (MacDesktopBridge.fnCgModeRefreshRate != (nint)0) {
+                                double rate = NativeMemory.InvokeWithCC<double>("c", MacDesktopBridge.fnCgModeRefreshRate, mode);
+                                if (rate > 0.0 && rate < 1000.0) {
+                                    snap.refreshHz = MacDesktopBridge.RoundToInt(rate);
+                                }
+                            }
+                        } finally {
+                            if (MacDesktopBridge.fnCgModeRelease != (nint)0) {
+                                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCgModeRelease, mode);
+                            }
+                        }
+                    }
+                }
+
+                list.Add(snap);
+            }
+
+            // 将主屏排在首位
+            for (int i = 1; i < list.Count; i = i + 1) {
+                if (list[i].primary) {
+                    MacScreenSnap tmp = list[0];
+                    list[0] = list[i];
+                    list[i] = tmp;
+                    break;
+                }
+            }
+            return list;
+        } finally {
+            if (rectBuf != (nint)0) { NativeMemory.Free(rectBuf); }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 读取主屏扣除菜单栏/Dock 后的工作区 [left, top, right, bottom]（顶部原点）；失败返回 null。
+    public static int[] PrimaryWorkArea() {
+        List<MacScreenSnap> list = MacDesktopBridge.Screens();
+        if (list.Count == 0) { return null; }
+        MacScreenSnap p = list[0];
+        if (p.visW <= 0 || p.visH <= 0) { return null; }
+        int[] r = new int[4];
+        r[0] = p.visX;
+        r[1] = p.visY;
+        r[2] = p.visX + p.visW;
+        r[3] = p.visY + p.visH;
+        return r;
+    }
+
+    // 读取全局鼠标坐标 [x, y]（顶部原点）；失败返回 null。
+    public static int[] MouseLocation() {
+        if (!MacDesktopBridge.EnsureLoaded()) { return null; }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint ptBuf = NativeMemory.Alloc(16);
+        nint rectBuf = NativeMemory.Alloc(32);
+        try {
+            if (ptBuf == (nint)0 || rectBuf == (nint)0) { return null; }
+            nint scCls = MacDesktopBridge.Cls("NSScreen");
+            nint arr = MacDesktopBridge.Msg0(scCls, MacDesktopBridge.Sel("screens"));
+            if (arr == (nint)0 || MacDesktopBridge.MsgLong0(arr, MacDesktopBridge.Sel("count")) <= 0L) {
+                return null;
+            }
+            nint sc0 = MacDesktopBridge.Msg1(arr, MacDesktopBridge.Sel("objectAtIndex:"), (nint)0);
+            NativeMemory.Fill(rectBuf, 0, 32);
+            if (!MacDesktopBridge.InvokeStruct(sc0, "frame", rectBuf)) { return null; }
+            double mainH = new Span<double>(rectBuf, 4)[3];
+
+            nint evCls = MacDesktopBridge.Cls("NSEvent");
+            NativeMemory.Fill(ptBuf, 0, 16);
+            if (!MacDesktopBridge.InvokeStruct(evCls, "mouseLocation", ptBuf)) { return null; }
+            Span<double> pt = new Span<double>(ptBuf, 2);
+            int[] outXy = new int[2];
+            outXy[0] = MacDesktopBridge.RoundToInt(pt[0]);
+            outXy[1] = MacDesktopBridge.RoundToInt(mainH - pt[1]);
+            return outXy;
+        } finally {
+            if (ptBuf != (nint)0) { NativeMemory.Free(ptBuf); }
+            if (rectBuf != (nint)0) { NativeMemory.Free(rectBuf); }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+
+    // 查询前台应用首个 layer=0 窗口：[winId, x, y, w, h, mainW, mainH, ownerPid]；未命中返回 null。
+    public static int[] FrontmostWindow(int skipPid) {
+        if (!MacDesktopBridge.EnsureLoaded() || MacDesktopBridge.fnCgWindowListCopy == (nint)0) {
+            return null;
+        }
+        nint pool = MacDesktopBridge.PoolPush();
+        nint rectBuf = NativeMemory.Alloc(32);
+        nint cgList = (nint)0;
+        try {
+            if (rectBuf == (nint)0) { return null; }
+            nint scCls = MacDesktopBridge.Cls("NSScreen");
+            nint screens = MacDesktopBridge.Msg0(scCls, MacDesktopBridge.Sel("screens"));
+            if (screens == (nint)0 || MacDesktopBridge.MsgLong0(screens, MacDesktopBridge.Sel("count")) <= 0L) {
+                return null;
+            }
+            nint sc0 = MacDesktopBridge.Msg1(screens, MacDesktopBridge.Sel("objectAtIndex:"), (nint)0);
+            NativeMemory.Fill(rectBuf, 0, 32);
+            if (!MacDesktopBridge.InvokeStruct(sc0, "frame", rectBuf)) { return null; }
+            Span<double> mf = new Span<double>(rectBuf, 4);
+            int mainW = MacDesktopBridge.RoundToInt(mf[2]);
+            int mainH = MacDesktopBridge.RoundToInt(mf[3]);
+
+            nint wsCls = MacDesktopBridge.Cls("NSWorkspace");
+            nint ws = MacDesktopBridge.Msg0(wsCls, MacDesktopBridge.Sel("sharedWorkspace"));
+            nint app = MacDesktopBridge.Msg0(ws, MacDesktopBridge.Sel("frontmostApplication"));
+            if (app == (nint)0) { return null; }
+            int pid = MacDesktopBridge.MsgInt0(app, MacDesktopBridge.Sel("processIdentifier"));
+            if (pid <= 0 || (skipPid > 0 && pid == skipPid)) { return null; }
+
+            // kCGWindowListOptionOnScreenOnly(1) | kCGWindowListExcludeDesktopElements(16) = 17
+            cgList = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnCgWindowListCopy, 17, 0);
+            if (cgList == (nint)0) { return null; }
+
+            long count = MacDesktopBridge.MsgLong0(cgList, MacDesktopBridge.Sel("count"));
+            nint selObjAt = MacDesktopBridge.Sel("objectAtIndex:");
+            nint selObjForKey = MacDesktopBridge.Sel("objectForKey:");
+            nint selIntVal = MacDesktopBridge.Sel("intValue");
+            nint selDoubleVal = MacDesktopBridge.Sel("doubleValue");
+
+            nint kOwnerPid = MacDesktopBridge.NsStr("kCGWindowOwnerPID");
+            nint kLayer = MacDesktopBridge.NsStr("kCGWindowLayer");
+            nint kBounds = MacDesktopBridge.NsStr("kCGWindowBounds");
+            nint kWinNum = MacDesktopBridge.NsStr("kCGWindowNumber");
+            nint kX = MacDesktopBridge.NsStr("X");
+            nint kY = MacDesktopBridge.NsStr("Y");
+            nint kW = MacDesktopBridge.NsStr("Width");
+            nint kH = MacDesktopBridge.NsStr("Height");
+
+            for (long i = 0L; i < count; i = i + 1L) {
+                nint w = MacDesktopBridge.Msg1(cgList, selObjAt, (nint)i);
+                if (w == (nint)0) { continue; }
+                nint vPid = MacDesktopBridge.Msg1(w, selObjForKey, kOwnerPid);
+                if (vPid == (nint)0 || MacDesktopBridge.MsgInt0(vPid, selIntVal) != pid) { continue; }
+                nint vLayer = MacDesktopBridge.Msg1(w, selObjForKey, kLayer);
+                if (vLayer == (nint)0 || MacDesktopBridge.MsgInt0(vLayer, selIntVal) != 0) { continue; }
+                nint b = MacDesktopBridge.Msg1(w, selObjForKey, kBounds);
+                if (b == (nint)0) { continue; }
+                nint vx = MacDesktopBridge.Msg1(b, selObjForKey, kX);
+                nint vy = MacDesktopBridge.Msg1(b, selObjForKey, kY);
+                nint vw = MacDesktopBridge.Msg1(b, selObjForKey, kW);
+                nint vh = MacDesktopBridge.Msg1(b, selObjForKey, kH);
+                if (vw == (nint)0 || vh == (nint)0) { continue; }
+                int x = vx != (nint)0 ? MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vx, selDoubleVal)) : 0;
+                int y = vy != (nint)0 ? MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vy, selDoubleVal)) : 0;
+                int ww = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vw, selDoubleVal));
+                int wh = MacDesktopBridge.RoundToInt(MacDesktopBridge.MsgDouble0(vh, selDoubleVal));
+                if (ww <= 0 || wh <= 0) { continue; }
+                nint vNum = MacDesktopBridge.Msg1(w, selObjForKey, kWinNum);
+                int wid = vNum != (nint)0 ? MacDesktopBridge.MsgInt0(vNum, selIntVal) : 0;
+                int[] res = new int[8];
+                res[0] = wid;
+                res[1] = x;
+                res[2] = y;
+                res[3] = ww;
+                res[4] = wh;
+                res[5] = mainW;
+                res[6] = mainH;
+                res[7] = pid;
+                return res;
+            }
+            return null;
+        } finally {
+            if (cgList != (nint)0 && MacDesktopBridge.fnCfRelease != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnCfRelease, cgList);
+            }
+            if (rectBuf != (nint)0) { NativeMemory.Free(rectBuf); }
+            MacDesktopBridge.PoolPop(pool);
+        }
+    }
+}
+#endif

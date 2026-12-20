@@ -54,25 +54,9 @@ public class GlobalCursorTracker {
             NativeMemory.Free(buf);
         }
         #elif MACOS
-        string script = "ObjC.import('AppKit');\n"
-            + "var p = $.NSEvent.mouseLocation;\n"
-            + "var sc = $.NSScreen.screens;\n"
-            + "var h = Number(sc.count) > 0 ? Number(sc.objectAtIndex(0).frame.size.height) : 0;\n"
-            + "Math.round(Number(p.x)) + ',' + Math.round(h - Number(p.y));";
-        List<string> args = new List<string>();
-        args.Add("-l");
-        args.Add("JavaScript");
-        args.Add("-e");
-        args.Add(script);
-        ProcessResult r = Process.CaptureSafe("/usr/bin/osascript", args);
-        if (r.exitCode == 0) {
-            string txt = r.Text().Trim();
-            int comma = txt.IndexOf(",");
-            if (comma > 0) {
-                int x = GlobalCursorTracker.ParseSignedInt(txt.Substring(0, comma));
-                int y = GlobalCursorTracker.ParseSignedInt(txt.Substring(comma + 1, txt.Length - comma - 1));
-                return new CursorPoint(x, y);
-            }
+        int[] xy = MacDesktopBridge.MouseLocation();
+        if (xy != null) {
+            return new CursorPoint(xy[0], xy[1]);
         }
         #elif LINUX && !ANDROID && !OHOS
         List<string> args = new List<string>();
@@ -100,7 +84,7 @@ public class GlobalCursorTracker {
         return new CursorPoint(0, 0);
     }
 
-    #if MACOS || (LINUX && !ANDROID && !OHOS)
+    #if LINUX && !ANDROID && !OHOS
     private static int ParseSignedInt(string s) {
         if (s == null) { return 0; }
         string t = s.Trim();

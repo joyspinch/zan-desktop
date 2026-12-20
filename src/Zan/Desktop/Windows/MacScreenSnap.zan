@@ -1,0 +1,23 @@
+#if MACOS
+namespace Zan.Desktop.Windows;
+
+// macOS 进程内屏幕快照数据（供 Display / DesktopDock / MonitorDpiCoordinator 复用）。
+internal class MacScreenSnap {
+    public int displayId;
+    public string name = "";
+    public int frameX;
+    public int frameY;
+    public int frameW;
+    public int frameH;
+    public int visX;
+    public int visY;
+    public int visW;
+    public int visH;
+    public int pixelW;
+    public int pixelH;
+    public int dpi;
+    public int bitsPerPixel;
+    public int refreshHz;
+    public bool primary;
+}
+#endif

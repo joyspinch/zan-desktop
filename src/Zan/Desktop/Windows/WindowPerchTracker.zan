@@ -61,50 +61,15 @@ public static class WindowPerchTracker {
             NativeMemory.Free(rectBuf);
         }
         #elif MACOS
-        string script = "ObjC.import('AppKit'); ObjC.import('CoreGraphics');\n"
-            + "var selfPid = " + Convert.ToString(Environment.ProcessId) + ";\n"
-            + "var screens = $.NSScreen.screens;\n"
-            + "if (Number(screens.count) == 0) { ''; } else {\n"
-            + "  var app = $.NSWorkspace.sharedWorkspace.frontmostApplication;\n"
-            + "  if (app.isNil()) { ''; } else {\n"
-            + "    var pid = Number(app.processIdentifier);\n"
-            + "    if (pid == selfPid) { ''; } else {\n"
-            + "      var list = ObjC.castRefToObject($.CGWindowListCopyWindowInfo(17, 0));\n"
-            + "      var out = '';\n"
-            + "      for (var i = 0; i < Number(list.count); i++) {\n"
-            + "        var w = list.objectAtIndex(i);\n"
-            + "        if (Number(w.objectForKey('kCGWindowOwnerPID').intValue) != pid) { continue; }\n"
-            + "        if (Number(w.objectForKey('kCGWindowLayer').intValue) != 0) { continue; }\n"
-            + "        var b = w.objectForKey('kCGWindowBounds');\n"
-            + "        if (!b.isNil()) {\n"
-            + "          var x = Math.round(Number(b.objectForKey('X').doubleValue));\n"
-            + "          var y = Math.round(Number(b.objectForKey('Y').doubleValue));\n"
-            + "          var ww = Math.round(Number(b.objectForKey('Width').doubleValue));\n"
-            + "          var wh = Math.round(Number(b.objectForKey('Height').doubleValue));\n"
-            + "          var wid = Number(w.objectForKey('kCGWindowNumber').intValue);\n"
-            + "          if (ww > 0 && wh > 0) { out = wid + ',' + x + ',' + y + ',' + (x + ww) + ',' + (y + wh); break; }\n"
-            + "        }\n"
-            + "      }\n"
-            + "      out;\n"
-            + "    }\n"
-            + "  }\n"
-            + "}";
-        List<string> args = new List<string>();
-        args.Add("-l");
-        args.Add("JavaScript");
-        args.Add("-e");
-        args.Add(script);
-        ProcessResult res = Process.CaptureSafe("/usr/bin/osascript", args);
-        if (res.exitCode != 0) { return empty; }
-        List<int> nums = WindowPerchTracker.ParseSignedInts(res.Text());
-        if (nums.Count >= 5) {
-            nint winId = (nint)nums[0];
+        int[] w = MacDesktopBridge.FrontmostWindow(Environment.ProcessId);
+        if (w != null) {
+            nint winId = (nint)w[0];
             if (selfHwnd != 0 && winId == selfHwnd) { return empty; }
-            int left = nums[1];
-            int top = nums[2];
-            int right = nums[3];
-            int bottom = nums[4];
-            bool valid = (right - left) >= minW && top >= topHeadroomPx && bottom > top + 40;
+            int left = w[1];
+            int top = w[2];
+            int right = w[1] + w[3];
+            int bottom = w[2] + w[4];
+            bool valid = w[3] >= minW && top >= topHeadroomPx && bottom > top + 40;
             return WindowPerchSurface.FromRect(winId, left, top, right, bottom, valid);
         }
         return empty;
@@ -178,7 +143,7 @@ public static class WindowPerchTracker {
         #endif
     }
 
-    #if MACOS || (LINUX && !ANDROID && !OHOS)
+    #if LINUX && !ANDROID && !OHOS
     private static List<int> ParseSignedInts(string s) {
         List<int> outList = new List<int>();
         if (s == null) { return outList; }

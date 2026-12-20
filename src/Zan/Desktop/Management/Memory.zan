@@ -55,48 +55,69 @@ public class Memory {
     private static extern int SysctlByName(string name, nint oldp, nint oldlenp,
                                     nint newp, int newlen);
 
-    // macOS 实现：hw.memsize（物理总量）、vm.stats.vm.v_free_count +
-    // v_inactive_count 页（可用估算，与活动监视器口径一致）、
-    // kern.swapusage（交换容量）。totalVirtual/availVirtual 为
-    // 物理 + 交换的估算值（macOS 无直接对应）；sysctl 失败时各字段
-    // 保持 0。
+    [DllImport("crt", EntryPoint = "mach_host_self")]
+    private static extern int MachHostSelf();
+
+    [DllImport("crt", EntryPoint = "host_statistics64")]
+    private static extern int HostStatistics64(int host, int flavor, nint infoOut,
+                                               nint countInOut);
+
+    // macOS 实现：hw.memsize（物理总量）、Mach host_statistics64(HOST_VM_INFO64)
+    // 读取 free_count + inactive_count 页（可用估算，与活动监视器口径一致）、
+    // vm.swapusage（二进制 struct xsw_usage：xsu_total@0, xsu_avail@8）。
+    // totalVirtual/availVirtual 为物理 + 交换的估算值。
     private static MemoryStatus MacStatus() {
         MemoryStatus s = new MemoryStatus();
         s.totalPhys = Memory.SysctlU64("hw.memsize");
         int pageSize = Memory.SysctlI32("vm.pagesize");
-        int freePages = Memory.SysctlI32("vm.stats.vm.v_free_count");
-        int inactivePages = Memory.SysctlI32("vm.stats.vm.v_inactive_count");
-        long availPages = freePages + inactivePages;
-        s.availPhys = availPages * pageSize;
-        string swap = Memory.SysctlString("kern.swapusage");
-        s.totalPageFile = Memory.SwapField(swap, "total");
-        s.availPageFile = Memory.SwapField(swap, "free");
+        if (pageSize > 0) {
+            // HOST_VM_INFO64 = 4, HOST_VM_INFO64_COUNT = 104 (sizeof vm_statistics64_data_t = 416)
+            // free_count@0 (u32), inactive_count@8 (u32)
+            nint vmBuf = NativeMemory.Alloc(416);
+            nint cntBuf = NativeMemory.Alloc(4);
+            try {
+                if (vmBuf != 0 && cntBuf != 0) {
+                    NativeMemory.Fill(vmBuf, 0, 416);
+                    new Span<int>(cntBuf, 1)[0] = 104;
+                    if (Memory.HostStatistics64(Memory.MachHostSelf(), 4, vmBuf, cntBuf) == 0) {
+                        Span<int> ints = new Span<int>(vmBuf, 4);
+                        long freePages = ints[0] & 0xFFFFFFFFL;
+                        long inactivePages = ints[2] & 0xFFFFFFFFL;
+                        s.availPhys = (freePages + inactivePages) * (long)pageSize;
+                        if (s.totalPhys > 0 && s.availPhys > s.totalPhys) {
+                            s.availPhys = s.totalPhys;
+                        }
+                    }
+                }
+            } finally {
+                if (vmBuf != 0) { NativeMemory.Free(vmBuf); }
+                if (cntBuf != 0) { NativeMemory.Free(cntBuf); }
+            }
+        }
+        // vm.swapusage -> struct xsw_usage (32 bytes): xsu_total@0, xsu_avail@8, xsu_used@16
+        nint swBuf = NativeMemory.Alloc(32);
+        nint swLen = NativeMemory.Alloc(8);
+        try {
+            if (swBuf != 0 && swLen != 0) {
+                NativeMemory.Fill(swBuf, 0, 32);
+                new Span<long>(swLen, 1)[0] = 32;
+                if (Memory.SysctlByName("vm.swapusage", swBuf, swLen, 0, 0) == 0
+                    && new Span<long>(swLen, 1)[0] >= 24) {
+                    Span<long> sw = new Span<long>(swBuf, 4);
+                    s.totalPageFile = sw[0];
+                    s.availPageFile = sw[1];
+                }
+            }
+        } finally {
+            if (swBuf != 0) { NativeMemory.Free(swBuf); }
+            if (swLen != 0) { NativeMemory.Free(swLen); }
+        }
         s.totalVirtual = s.totalPhys + s.totalPageFile;
         s.availVirtual = s.availPhys + s.availPageFile;
         if (s.totalPhys > 0) {
             long used = s.totalPhys - s.availPhys;
+            if (used < 0) { used = 0; }
             s.usagePercent = (int)(used * 100 / s.totalPhys);
-        }
-        return s;
-    }
-
-    // 读取 sysctl 字符串值；键不存在返回 ""。
-    private static string SysctlString(string name) {
-        nint buf = NativeMemory.Alloc(256);
-        nint len = NativeMemory.Alloc(8);
-        string s = "";
-        try {
-            new Span<long>(len, 1)[0] = 256;
-            if (Memory.SysctlByName(name, buf, len, 0, 0) == 0) {
-                int n = 0;
-                while (n < 256 && new Span<byte>(buf + n, 1)[0] != 0) {
-                    n = n + 1;
-                }
-                if (n > 0) { s = NativeMemory.GetString(buf, 0, n); }
-            }
-        } finally {
-            NativeMemory.Free(buf);
-            NativeMemory.Free(len);
         }
         return s;
     }
@@ -134,31 +155,6 @@ public class Memory {
             NativeMemory.Free(buf);
             NativeMemory.Free(len);
         }
-        return v;
-    }
-
-    // 从 kern.swapusage 文本（"total = 4096M  used = 128M  free = 3968M"）
-    // 取 `key` 的字节数；解析不了返回 0。单位 B/K/M/G/T（不区分大小写）。
-    private static long SwapField(string txt, string key) {
-        if (txt == null) { return 0; }
-        int i = txt.IndexOf(key + " = ", 0);
-        if (i < 0) { return 0; }
-        i = i + key.Length + 3;
-        long v = 0;
-        bool any = false;
-        while (i < txt.Length && (txt[i] & 255) >= 48
-               && (txt[i] & 255) <= 57) {
-            v = v * 10 + ((txt[i] & 255) - 48);
-            any = true;
-            i = i + 1;
-        }
-        if (!any) { return 0; }
-        if (i >= txt.Length) { return v; }
-        int unit = (txt[i] & 255) | 32;  // 小写化
-        if (unit == 107) { v = v * 1024; }  // k
-        else if (unit == 109) { v = v * 1048576; }  // m
-        else if (unit == 103) { v = v * 1073741824; }  // g
-        else if (unit == 116) { v = v * 1099511627776; }  // t
         return v;
     }
     #endif

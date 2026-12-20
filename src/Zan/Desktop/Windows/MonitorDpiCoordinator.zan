@@ -49,55 +49,35 @@ public static class MonitorDpiCoordinator {
             NativeMemory.Free(dpiBuf);
         }
         #elif MACOS
-        string script = "ObjC.import('AppKit');\n"
-            + "var px = " + Convert.ToString(physicalX) + "; var py = " + Convert.ToString(physicalY) + ";\n"
-            + "var s = $.NSScreen.screens;\n"
-            + "var n = Number(s.count);\n"
-            + "if (n == 0) { '0'; } else {\n"
-            + "  var mainH = Number(s.objectAtIndex(0).frame.size.height);\n"
-            + "  var bestDpi = 0; var bestDist = 1e18;\n"
-            + "  for (var i = 0; i < n; i++) {\n"
-            + "    var sc = s.objectAtIndex(i); var f = sc.frame;\n"
-            + "    var l = Number(f.origin.x); var t = mainH - Number(f.origin.y) - Number(f.size.height);\n"
-            + "    var r = l + Number(f.size.width); var b = t + Number(f.size.height);\n"
-            + "    var dpi = Math.round(96 * Number(sc.backingScaleFactor));\n"
-            + "    if (px >= l && px < r && py >= t && py < b) { bestDpi = dpi; break; }\n"
-            + "    var dx = px < l ? (l - px) : (px >= r ? (px - r + 1) : 0);\n"
-            + "    var dy = py < t ? (t - py) : (py >= b ? (py - b + 1) : 0);\n"
-            + "    var dist = dx * dx + dy * dy;\n"
-            + "    if (dist < bestDist) { bestDist = dist; bestDpi = dpi; }\n"
-            + "  }\n"
-            + "  String(bestDpi);\n"
-            + "}";
-        List<string> args = new List<string>();
-        args.Add("-l");
-        args.Add("JavaScript");
-        args.Add("-e");
-        args.Add(script);
-        ProcessResult r = Process.CaptureSafe("/usr/bin/osascript", args);
-        if (r.exitCode == 0) {
-            string txt = r.Text().Trim();
-            int dpi = MonitorDpiCoordinator.ParsePosInt(txt);
-            if (dpi >= 48 && dpi <= 576) { return dpi; }
+        List<MacScreenSnap> snaps = MacDesktopBridge.Screens();
+        if (snaps.Count > 0) {
+            int bestDpi = 0;
+            long bestDist = 9223372036854775807L;
+            for (int i = 0; i < snaps.Count; i = i + 1) {
+                MacScreenSnap s = snaps[i];
+                int l = s.frameX;
+                int t = s.frameY;
+                int r = l + s.frameW;
+                int b = t + s.frameH;
+                int dpi = s.dpi > 0 ? s.dpi : StandardDpi;
+                if (physicalX >= l && physicalX < r && physicalY >= t && physicalY < b) {
+                    bestDpi = dpi;
+                    break;
+                }
+                long dx = physicalX < l ? (long)(l - physicalX) : (physicalX >= r ? (long)(physicalX - r + 1) : 0L);
+                long dy = physicalY < t ? (long)(t - physicalY) : (physicalY >= b ? (long)(physicalY - b + 1) : 0L);
+                long dist = dx * dx + dy * dy;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestDpi = dpi;
+                }
+            }
+            if (bestDpi >= 48 && bestDpi <= 576) { return bestDpi; }
         }
         #endif
         int fallback = Screen.Dpi();
         return fallback > 0 ? fallback : StandardDpi;
     }
-
-    #if MACOS
-    private static int ParsePosInt(string s) {
-        if (s == null || s.Length == 0) { return 0; }
-        long v = 0L;
-        for (int i = 0; i < s.Length; i = i + 1) {
-            int c = s[i] & 255;
-            if (c < 48 || c > 57) { return 0; }
-            v = v * 10L + (long)(c - 48);
-            if (v > 2147483647L) { return 0; }
-        }
-        return (int)v;
-    }
-    #endif
 
     public static float ScaleFactorFromDpi(int dpi) {
         int d = dpi > 0 ? dpi : StandardDpi;
