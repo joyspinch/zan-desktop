@@ -135,6 +135,8 @@ public static class StartupRegistration {
         #endif
     }
 
+    private const long MaxStartupFileBytes = 1048576L;
+
     public static string GetCommand(string appName) {
         if (appName == null || appName == "") { return ""; }
         #if WINDOWS
@@ -148,6 +150,8 @@ public static class StartupRegistration {
         #elif MACOS
         string path = StartupRegistration.MacPlistPath(appName);
         if (path == "" || !File.Exists(path)) { return ""; }
+        long sz = File.GetSize64(path);
+        if (sz < 0L || sz > StartupRegistration.MaxStartupFileBytes) { return ""; }
         try {
             string text = File.ReadAllText(path);
             string marker = "<key>ZanCommandLine</key>";
@@ -164,6 +168,8 @@ public static class StartupRegistration {
         #elif LINUX && !ANDROID && !OHOS
         string path = StartupRegistration.LinuxDesktopPath(appName);
         if (path == "" || !File.Exists(path)) { return ""; }
+        long sz = File.GetSize64(path);
+        if (sz < 0L || sz > StartupRegistration.MaxStartupFileBytes) { return ""; }
         try {
             string text = File.ReadAllText(path);
             List<string> lines = text.Split("\n");
