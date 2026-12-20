@@ -99,7 +99,12 @@ internal static class MacTrayBackend {
                 nint curEv = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, app, MacTrayBackend.MacSel("currentEvent"));
                 if (curEv != (nint)0) {
                     long t = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, curEv, MacTrayBackend.MacSel("type"));
-                    if (t == 3L || t == 4L) { ev = 2; } // right click
+                    if (t == 3L || t == 4L) {
+                        ev = 3; // right click (TrayIcon: 1=left, 2=dblclick, 3=right, 4=middle)
+                    } else {
+                        long clicks = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, curEv, MacTrayBackend.MacSel("clickCount"));
+                        if (clicks >= 2L) { ev = 2; }
+                    }
                 }
             }
         }
@@ -110,7 +115,7 @@ internal static class MacTrayBackend {
         if (sender == (nint)0 || MacTrayBackend.fnObjcMsgSend == (nint)0) { return; }
         long tag = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, sender, MacTrayBackend.MacSel("tag"));
         if (tag > 0L) {
-            MacTrayBackend.PushEvent(1000 + (int)tag);
+            MacTrayBackend.PushEvent(65536 + (int)tag);
         }
     }
 
@@ -186,20 +191,35 @@ internal static class MacTrayBackend {
             if (tooltip != null && tooltip.Length > 0) {
                 NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setToolTip:"), MacTrayBackend.MacNsString(tooltip));
             }
-            if (iconPath != null && iconPath.Length > 0) {
-                nint imgCls = MacTrayBackend.MacClass("NSImage");
-                if (imgCls != (nint)0) {
-                    nint allocImg = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, imgCls, MacTrayBackend.MacSel("alloc"));
-                    if (allocImg != (nint)0) {
-                        nint img = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, allocImg, MacTrayBackend.MacSel("initWithContentsOfFile:"), MacTrayBackend.MacNsString(iconPath));
-                        if (img != (nint)0) {
-                            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setSize:"), 18.0, 18.0);
-                            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setTemplate:"), 1);
-                            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setImage:"), img);
-                            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("release"));
-                        }
+            bool iconApplied = false;
+            nint imgCls = MacTrayBackend.MacClass("NSImage");
+            if (iconPath != null && iconPath.Length > 0 && imgCls != (nint)0) {
+                nint allocImg = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, imgCls, MacTrayBackend.MacSel("alloc"));
+                if (allocImg != (nint)0) {
+                    nint img = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, allocImg, MacTrayBackend.MacSel("initWithContentsOfFile:"), MacTrayBackend.MacNsString(iconPath));
+                    if (img != (nint)0) {
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setSize:"), 18.0, 18.0);
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setTemplate:"), 1);
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setImage:"), img);
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("release"));
+                        iconApplied = true;
                     }
                 }
+            }
+            if (!iconApplied && imgCls != (nint)0) {
+                nint symSel = MacTrayBackend.MacSel("imageWithSystemSymbolName:accessibilityDescription:");
+                int responds = NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, imgCls, MacTrayBackend.MacSel("respondsToSelector:"), symSel);
+                if (responds != 0) {
+                    nint symImg = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, imgCls, symSel, MacTrayBackend.MacNsString("square.grid.2x2"), (nint)0);
+                    if (symImg != (nint)0) {
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, symImg, MacTrayBackend.MacSel("setTemplate:"), 1);
+                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setImage:"), symImg);
+                        iconApplied = true;
+                    }
+                }
+            }
+            if (!iconApplied) {
+                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setTitle:"), MacTrayBackend.MacNsString("●"));
             }
         }
         return 1;
