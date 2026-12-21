@@ -284,3 +284,6 @@ public partial class AudioDevice : IDisposable {
         this.Close();
     }
 }
+
+// Delegate form of IAudioSink for inline callback wiring.
+public delegate void AudioRenderCallback(float[] buffer, int frameCount, int channels);
