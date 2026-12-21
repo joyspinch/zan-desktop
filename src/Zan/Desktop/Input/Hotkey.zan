@@ -522,7 +522,7 @@ public class Hotkey {
         List<int> ids = new List<int>();
         lock (Hotkey.slotMapLock) {
             if (Hotkey.slotCallbacks != null) {
-                foreach (int k in Hotkey.slotCallbacks.Keys) {
+                foreach (int k in Hotkey.slotCallbacks) {
                     ids.Add(k);
                 }
             }
@@ -604,7 +604,7 @@ public class Hotkey {
             List<int> leftover = new List<int>();
             lock (Hotkey.slotMapLock) {
                 if (Hotkey.slotCallbacks != null) {
-                    foreach (int k in Hotkey.slotCallbacks.Keys) {
+                    foreach (int k in Hotkey.slotCallbacks) {
                         leftover.Add(k);
                     }
                 }
