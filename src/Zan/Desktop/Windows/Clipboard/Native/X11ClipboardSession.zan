@@ -14,7 +14,7 @@ namespace Zan.Desktop.Windows.Clipboard.Native;
 // 读取走 XConvertSelection（含 INCR 接收）。所有 Xlib 调用都在 sessionLock 内串行，不需要 XInitThreads。
 // 协议纯逻辑在 X11Selection（Gui 的 LinuxPlatform.Clipboard 挂在 GUI 事件泵上，也复用它）。
 // 进程退出后选区内容随之消失（X11 语义，除非桌面有剪贴板管理器接管）。
-public static class X11ClipboardSession {
+internal static class X11ClipboardSession {
     private const int ReadTimeoutMs = 1000;
     private const int MaxReadBytes = 64 * 1024 * 1024;
     private const int IncrStaleMs = 10000;

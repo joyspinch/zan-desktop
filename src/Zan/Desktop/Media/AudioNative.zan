@@ -4,7 +4,7 @@ using Zan.Desktop.Media.AudioEngine;
 namespace Zan.Desktop.Media;
 
 // 纯 Zan 音频引擎薄门面（替代原生 zan_audio 共享库，零外部自研 DLL 依赖）。
-public class AudioNative {
+internal class AudioNative {
     public static bool Open() { return AudioEngine.Open(); }
     public static void Close() { AudioEngine.Close(); }
     public static bool IsOpen() { return AudioEngine.IsOpen(); }

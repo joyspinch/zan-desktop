@@ -61,7 +61,7 @@ public partial class AudioDevice : IDisposable {
             return "aaudio";
 #elif OHOS
             return "ohaudio";
-#elif LINUX
+#elif LINUX && !ANDROID && !OHOS
             return "alsa";
 #elif WASM32
             return "webaudio";
@@ -187,7 +187,7 @@ public partial class AudioDevice : IDisposable {
         return this.OpenAndroid();
 #elif OHOS
         return this.OpenOhos();
-#elif LINUX
+#elif LINUX && !ANDROID && !OHOS
         return this.OpenLinux();
 #elif WASM32
         return this.OpenWasm();
@@ -214,7 +214,7 @@ public partial class AudioDevice : IDisposable {
         return this.StartAndroid();
 #elif OHOS
         return this.StartOhos();
-#elif LINUX
+#elif LINUX && !ANDROID && !OHOS
         return this.StartLinux();
 #elif WASM32
         return this.StartWasm();
@@ -236,7 +236,7 @@ public partial class AudioDevice : IDisposable {
         this.StopAndroid();
 #elif OHOS
         this.StopOhos();
-#elif LINUX
+#elif LINUX && !ANDROID && !OHOS
         this.StopLinux();
 #elif WASM32
         this.StopWasm();
@@ -272,7 +272,7 @@ public partial class AudioDevice : IDisposable {
         this.CloseAndroid();
 #elif OHOS
         this.CloseOhos();
-#elif LINUX
+#elif LINUX && !ANDROID && !OHOS
         this.CloseLinux();
 #elif WASM32
         this.CloseWasm();
