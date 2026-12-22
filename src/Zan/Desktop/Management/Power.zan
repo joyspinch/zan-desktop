@@ -141,22 +141,9 @@ public class Power {
     private static long SysLong(string field) {
         string v = Power.SysClass(field);
         if (v == "") { return -1L; }
-        return Power.ParseLong(v);
+        return Cpu.ParseUnsignedOr(v, -1L);
     }
 
-    // 十进制解析为非负 long；空串、含非数字或溢出返回 -1。
-    private static long ParseLong(string s) {
-        if (s == null || s.Length == 0) { return -1L; }
-        long v = 0L;
-        for (int i = 0; i < s.Length; i = i + 1) {
-            int c = s[i] & 255;
-            if (c < 0x30 || c > 0x39) { return -1L; }
-            long d = (long)(c - 0x30);
-            if (v > (9223372036854775807L - d) / 10L) { return -1L; }
-            v = v * 10L + d;
-        }
-        return v;
-    }
     #endif
 
     #if MACOS

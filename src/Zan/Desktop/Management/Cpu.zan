@@ -440,6 +440,20 @@ public class Cpu {
     }
     #endif
 
+    // 解析非负十进制 long（带溢出保护），空串或含非数字返回 fallback。
+    internal static long ParseUnsignedOr(string s, long fallback) {
+        if (s == null || s.Length == 0) { return fallback; }
+        long v = 0L;
+        for (int i = 0; i < s.Length; i = i + 1) {
+            int c = s[i] & 255;
+            if (c < 0x30 || c > 0x39) { return fallback; }
+            long d = (long)(c - 0x30);
+            if (v > (9223372036854775807L - d) / 10L) { return fallback; }
+            v = v * 10L + d;
+        }
+        return v;
+    }
+
     // 解析十进制 long，格式错误返回 -1。
     private static long ParseLong(string s) {
         if (s == null || s.Length == 0) { return -1; }

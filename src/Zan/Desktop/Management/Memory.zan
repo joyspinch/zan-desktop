@@ -205,23 +205,12 @@ public class Memory {
                 int sp = rest.IndexOf(" ", 0);
                 if (sp < 0) { return 0; }
                 string num = rest.Substring(0, sp).Trim();
-                return Memory.ParseLong(num);
+                return Cpu.ParseUnsignedOr(num, 0L);
             }
             i = eol + 1;
         }
         return 0;
     }
 
-    // 十进制解析为 long；空串或含非数字返回 0（注意与其他文件解析器的 -1 约定不同）。
-    private static long ParseLong(string s) {
-        if (s == null || s.Length == 0) { return 0; }
-        long v = 0;
-        for (int i = 0; i < s.Length; i = i + 1) {
-            int c = s[i] & 255;
-            if (c < 0x30 || c > 0x39) { return 0; }
-            v = v * 10 + (c - 0x30);
-        }
-        return v;
-    }
     #endif
 }

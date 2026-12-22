@@ -113,7 +113,7 @@ public class SystemInfo {
         int dot = t.IndexOf(".", 0);
         if (dot >= 0 && dot < sp) { sp = dot; }
         string secs = t.Substring(0, sp).Trim();
-        long v = SystemInfo.ParseLong(secs);
+        long v = Cpu.ParseUnsignedOr(secs, -1L);
         if (v < 0) { v = 0; }
         return v;
         #elif MACOS
@@ -316,16 +316,5 @@ public class SystemInfo {
         }
     }
 
-    // 十进制解析为 long；空串或含非数字返回 -1。
-    private static long ParseLong(string s) {
-        if (s == null || s.Length == 0) { return -1; }
-        long v = 0;
-        for (int i = 0; i < s.Length; i = i + 1) {
-            int c = s[i] & 255;
-            if (c < 0x30 || c > 0x39) { return -1; }
-            v = v * 10 + (c - 0x30);
-        }
-        return v;
-    }
     #endif
 }

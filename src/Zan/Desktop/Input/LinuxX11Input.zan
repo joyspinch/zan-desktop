@@ -40,6 +40,7 @@ internal static class LinuxX11Input {
     private static nint fnXkbGetIndicatorState = (nint)0;
     private static nint fnXTestFakeKeyEvent = (nint)0;
 
+    private static object hotkeyLock = new object();
     private static List<LinuxHotkeyEntry> hotkeys = null;
     private static int hookKind = 0;
     private static byte[] prevKeymap = null;
@@ -195,23 +196,33 @@ internal static class LinuxX11Input {
         if (LinuxX11Input.fnXFlush != (nint)0) {
             NativeMemory.InvokeWithCC<int>("c", LinuxX11Input.fnXFlush, LinuxX11Input.dpy);
         }
-        if (LinuxX11Input.hotkeys == null) { LinuxX11Input.hotkeys = new List<LinuxHotkeyEntry>(); }
-        LinuxX11Input.hotkeys.Add(new LinuxHotkeyEntry(id, mods, vk, kc));
+        lock (LinuxX11Input.hotkeyLock) {
+            if (LinuxX11Input.hotkeys == null) { LinuxX11Input.hotkeys = new List<LinuxHotkeyEntry>(); }
+            LinuxX11Input.hotkeys.Add(new LinuxHotkeyEntry(id, mods, vk, kc));
+        }
         return 1;
     }
 
     public static int UnregisterHotkey(int id) {
-        if (LinuxX11Input.hotkeys == null || LinuxX11Input.dpy == (nint)0) { return 0; }
-        for (int i = LinuxX11Input.hotkeys.Count - 1; i >= 0; i = i - 1) {
-            LinuxHotkeyEntry e = LinuxX11Input.hotkeys[i];
-            if (e.Id == id) {
-                if (LinuxX11Input.fnXUngrabKey != (nint)0 && LinuxX11Input.rootWin != (nint)0) {
-                    NativeMemory.InvokeWithCC<int>("c", LinuxX11Input.fnXUngrabKey,
-                        LinuxX11Input.dpy, e.Keycode, LinuxX11Input.ModsToX11(e.Mods), LinuxX11Input.rootWin);
+        if (LinuxX11Input.dpy == (nint)0) { return 0; }
+        LinuxHotkeyEntry removed = null;
+        lock (LinuxX11Input.hotkeyLock) {
+            if (LinuxX11Input.hotkeys == null) { return 0; }
+            for (int i = LinuxX11Input.hotkeys.Count - 1; i >= 0; i = i - 1) {
+                LinuxHotkeyEntry e = LinuxX11Input.hotkeys[i];
+                if (e.Id == id) {
+                    removed = e;
+                    LinuxX11Input.hotkeys.RemoveAt(i);
+                    break;
                 }
-                LinuxX11Input.hotkeys.RemoveAt(i);
-                return 1;
             }
+        }
+        if (removed != null) {
+            if (LinuxX11Input.fnXUngrabKey != (nint)0 && LinuxX11Input.rootWin != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", LinuxX11Input.fnXUngrabKey,
+                    LinuxX11Input.dpy, removed.Keycode, LinuxX11Input.ModsToX11(removed.Mods), LinuxX11Input.rootWin);
+            }
+            return 1;
         }
         return 0;
     }
@@ -228,11 +239,15 @@ internal static class LinuxX11Input {
             while (waited <= timeoutMs) {
                 while (NativeMemory.InvokeWithCC<int>("c", LinuxX11Input.fnXPending, LinuxX11Input.dpy) > 0) {
                     NativeMemory.InvokeWithCC<int>("c", LinuxX11Input.fnXNextEvent, LinuxX11Input.dpy, ev);
-                    if (Marshal.ReadInt32(ev, 0) == 2 && LinuxX11Input.hotkeys != null) {
+                    if (Marshal.ReadInt32(ev, 0) == 2) {
                         int kc = Marshal.ReadInt32(ev, 84);
-                        for (int i = 0; i < LinuxX11Input.hotkeys.Count; i = i + 1) {
-                            if (LinuxX11Input.hotkeys[i].Keycode == kc) {
-                                return LinuxX11Input.hotkeys[i].Id;
+                        lock (LinuxX11Input.hotkeyLock) {
+                            if (LinuxX11Input.hotkeys != null) {
+                                for (int i = 0; i < LinuxX11Input.hotkeys.Count; i = i + 1) {
+                                    if (LinuxX11Input.hotkeys[i].Keycode == kc) {
+                                        return LinuxX11Input.hotkeys[i].Id;
+                                    }
+                                }
                             }
                         }
                     }
