@@ -117,71 +117,78 @@ public partial class AudioDevice {
     }
 
     nint GenerateOhosRenderer(int latencyMode) {
-        nint builderBox = NativeMemory.Alloc(8);
-        nint rendererBox = NativeMemory.Alloc(8);
-        if (builderBox == (nint)0 || rendererBox == (nint)0) {
-            if (builderBox != (nint)0) { NativeMemory.Free(builderBox); }
-            if (rendererBox != (nint)0) { NativeMemory.Free(rendererBox); }
-            this.lastError = "OHAudio: out of memory allocating builder storage.";
-            return (nint)0;
-        }
-        Marshal.WriteIntPtr(builderBox, 0, (nint)0);
-        Marshal.WriteIntPtr(rendererBox, 0, (nint)0);
-
-        int res = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderCreate, builderBox, AudioDevice.OhStreamTypeRenderer);
-        nint b = Marshal.ReadIntPtr(builderBox, 0);
-        NativeMemory.Free(builderBox);
-        if (res != 0 || b == (nint)0) {
-            NativeMemory.Free(rendererBox);
-            this.lastError = "OHAudio: OH_AudioStreamBuilder_Create failed.";
-            return (nint)0;
-        }
-
-        NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetSamplingRate, b, this.config.SampleRate);
-        NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetChannelCount, b, this.config.Channels);
-        NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetSampleFormat, b, AudioDevice.OhSampleS16Le);
-        if (this.fnOhBuilderSetLatencyMode != (nint)0) {
-            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetLatencyMode, b, latencyMode);
-        }
-        if (this.fnOhBuilderSetRendererInfo != (nint)0) {
-            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetRendererInfo, b, AudioDevice.OhUsageMusic);
-        }
-
-        nint userData = (nint)(this.callbackSlotIndex + 1);
-        nint cb = NativeMemory.FunctionPointer(AudioDevice.OhosWriteDataCallback);
-        int cbRes = -1;
-        if (this.fnOhBuilderSetWriteDataCallback != (nint)0) {
-            cbRes = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetWriteDataCallback, b, cb, userData);
-        }
-#if ARM64
-        if (cbRes != 0 && this.fnOhBuilderSetRendererCallback != (nint)0) {
-            // AAPCS64: a by-value aggregate larger than 16 bytes is passed as a pointer to a
-            // caller-owned copy, so handing the callee our own block is the exact C ABI.
-            nint cbs = NativeMemory.Alloc(AudioDevice.OhCallbacksSize);
-            if (cbs != (nint)0) {
-                NativeMemory.Fill(cbs, 0, AudioDevice.OhCallbacksSize);
-                Marshal.WriteIntPtr(cbs, 0, cb);
-                cbRes = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetRendererCallback, b, cbs, userData);
-                NativeMemory.Free(cbs);
+        nint builderBox = (nint)0;
+        nint rendererBox = (nint)0;
+        nint b = (nint)0;
+        try {
+            builderBox = NativeMemory.Alloc(8);
+            rendererBox = NativeMemory.Alloc(8);
+            if (builderBox == (nint)0 || rendererBox == (nint)0) {
+                this.lastError = "OHAudio: out of memory allocating builder storage.";
+                return (nint)0;
             }
-        }
-#endif
-        if (cbRes != 0) {
-            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderDestroy, b);
-            NativeMemory.Free(rendererBox);
-            this.lastError = "OHAudio: registering the renderer write-data callback failed.";
-            return (nint)0;
-        }
+            Marshal.WriteIntPtr(builderBox, 0, (nint)0);
+            Marshal.WriteIntPtr(rendererBox, 0, (nint)0);
 
-        res = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderGenerateRenderer, b, rendererBox);
-        nint r = Marshal.ReadIntPtr(rendererBox, 0);
-        NativeMemory.Free(rendererBox);
-        NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderDestroy, b);
-        if (res != 0 || r == (nint)0) {
-            this.lastError = "OHAudio: OH_AudioStreamBuilder_GenerateRenderer failed.";
-            return (nint)0;
+            int res = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderCreate, builderBox, AudioDevice.OhStreamTypeRenderer);
+            b = Marshal.ReadIntPtr(builderBox, 0);
+            if (res != 0 || b == (nint)0) {
+                b = (nint)0;
+                this.lastError = "OHAudio: OH_AudioStreamBuilder_Create failed.";
+                return (nint)0;
+            }
+
+            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetSamplingRate, b, this.config.SampleRate);
+            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetChannelCount, b, this.config.Channels);
+            NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetSampleFormat, b, AudioDevice.OhSampleS16Le);
+            if (this.fnOhBuilderSetLatencyMode != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetLatencyMode, b, latencyMode);
+            }
+            if (this.fnOhBuilderSetRendererInfo != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetRendererInfo, b, AudioDevice.OhUsageMusic);
+            }
+
+            nint userData = (nint)(this.callbackSlotIndex + 1);
+            nint cb = NativeMemory.FunctionPointer(AudioDevice.OhosWriteDataCallback);
+            int cbRes = -1;
+            if (this.fnOhBuilderSetWriteDataCallback != (nint)0) {
+                cbRes = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetWriteDataCallback, b, cb, userData);
+            }
+#if ARM64
+            if (cbRes != 0 && this.fnOhBuilderSetRendererCallback != (nint)0) {
+                // AAPCS64: a by-value aggregate larger than 16 bytes is passed as a pointer to a
+                // caller-owned copy, so handing the callee our own block is the exact C ABI.
+                nint cbs = NativeMemory.Alloc(AudioDevice.OhCallbacksSize);
+                if (cbs != (nint)0) {
+                    try {
+                        NativeMemory.Fill(cbs, 0, AudioDevice.OhCallbacksSize);
+                        Marshal.WriteIntPtr(cbs, 0, cb);
+                        cbRes = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderSetRendererCallback, b, cbs, userData);
+                    } finally {
+                        NativeMemory.Free(cbs);
+                    }
+                }
+            }
+#endif
+            if (cbRes != 0) {
+                this.lastError = "OHAudio: registering the renderer write-data callback failed.";
+                return (nint)0;
+            }
+
+            res = NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderGenerateRenderer, b, rendererBox);
+            nint r = Marshal.ReadIntPtr(rendererBox, 0);
+            if (res != 0 || r == (nint)0) {
+                this.lastError = "OHAudio: OH_AudioStreamBuilder_GenerateRenderer failed.";
+                return (nint)0;
+            }
+            return r;
+        } finally {
+            if (b != (nint)0 && this.fnOhBuilderDestroy != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", this.fnOhBuilderDestroy, b);
+            }
+            if (rendererBox != (nint)0) { NativeMemory.Free(rendererBox); }
+            if (builderBox != (nint)0) { NativeMemory.Free(builderBox); }
         }
-        return r;
     }
 
     bool StartOhos() {

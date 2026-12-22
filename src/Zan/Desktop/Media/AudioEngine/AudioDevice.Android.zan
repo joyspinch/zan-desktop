@@ -120,47 +120,54 @@ public partial class AudioDevice {
 
     // Builds and opens one output stream; not called while a stream's callback can run.
     bool OpenAAudioStream() {
-        nint builderBox = NativeMemory.Alloc(8);
-        nint streamBox = NativeMemory.Alloc(8);
-        if (builderBox == (nint)0 || streamBox == (nint)0) {
-            if (builderBox != (nint)0) { NativeMemory.Free(builderBox); }
+        nint builderBox = (nint)0;
+        nint streamBox = (nint)0;
+        nint b = (nint)0;
+        nint s = (nint)0;
+        try {
+            builderBox = NativeMemory.Alloc(8);
+            streamBox = NativeMemory.Alloc(8);
+            if (builderBox == (nint)0 || streamBox == (nint)0) {
+                this.lastError = "AAudio: out of memory allocating builder storage.";
+                return false;
+            }
+            Marshal.WriteIntPtr(builderBox, 0, (nint)0);
+            Marshal.WriteIntPtr(streamBox, 0, (nint)0);
+
+            int res = NativeMemory.InvokeWithCC<int>("c", this.fnAaCreateBuilder, builderBox);
+            b = Marshal.ReadIntPtr(builderBox, 0);
+            if (res != AudioDevice.AAudioOk || b == (nint)0) {
+                b = (nint)0;
+                this.lastError = "AAudio: AAudio_createStreamBuilder failed.";
+                return false;
+            }
+
+            nint userData = (nint)(this.callbackSlotIndex + 1);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetDirection, b, AudioDevice.AAudioDirectionOutput);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetSharingMode, b, AudioDevice.AAudioSharingModeShared);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetFormat, b, AudioDevice.AAudioFormatPcmFloat);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetSampleRate, b, this.config.SampleRate);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetChannelCount, b, this.config.Channels);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetPerformanceMode, b, AudioDevice.AAudioPerformanceModeLowLatency);
+            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetDataCallback, b,
+                NativeMemory.FunctionPointer(AudioDevice.AAudioDataCallback), userData);
+            if (this.fnAaBuilderSetErrorCallback != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetErrorCallback, b,
+                    NativeMemory.FunctionPointer(AudioDevice.AAudioErrorCallback), userData);
+            }
+
+            res = NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderOpenStream, b, streamBox);
+            s = Marshal.ReadIntPtr(streamBox, 0);
+            if (res != AudioDevice.AAudioOk || s == (nint)0) {
+                this.lastError = "AAudio: AAudioStreamBuilder_openStream failed.";
+                return false;
+            }
+        } finally {
+            if (b != (nint)0 && this.fnAaBuilderDelete != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderDelete, b);
+            }
             if (streamBox != (nint)0) { NativeMemory.Free(streamBox); }
-            this.lastError = "AAudio: out of memory allocating builder storage.";
-            return false;
-        }
-        Marshal.WriteIntPtr(builderBox, 0, (nint)0);
-        Marshal.WriteIntPtr(streamBox, 0, (nint)0);
-
-        int res = NativeMemory.InvokeWithCC<int>("c", this.fnAaCreateBuilder, builderBox);
-        nint b = Marshal.ReadIntPtr(builderBox, 0);
-        NativeMemory.Free(builderBox);
-        if (res != AudioDevice.AAudioOk || b == (nint)0) {
-            NativeMemory.Free(streamBox);
-            this.lastError = "AAudio: AAudio_createStreamBuilder failed.";
-            return false;
-        }
-
-        nint userData = (nint)(this.callbackSlotIndex + 1);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetDirection, b, AudioDevice.AAudioDirectionOutput);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetSharingMode, b, AudioDevice.AAudioSharingModeShared);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetFormat, b, AudioDevice.AAudioFormatPcmFloat);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetSampleRate, b, this.config.SampleRate);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetChannelCount, b, this.config.Channels);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetPerformanceMode, b, AudioDevice.AAudioPerformanceModeLowLatency);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetDataCallback, b,
-            NativeMemory.FunctionPointer(AudioDevice.AAudioDataCallback), userData);
-        if (this.fnAaBuilderSetErrorCallback != (nint)0) {
-            NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderSetErrorCallback, b,
-                NativeMemory.FunctionPointer(AudioDevice.AAudioErrorCallback), userData);
-        }
-
-        res = NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderOpenStream, b, streamBox);
-        nint s = Marshal.ReadIntPtr(streamBox, 0);
-        NativeMemory.Free(streamBox);
-        NativeMemory.InvokeWithCC<int>("c", this.fnAaBuilderDelete, b);
-        if (res != AudioDevice.AAudioOk || s == (nint)0) {
-            this.lastError = "AAudio: AAudioStreamBuilder_openStream failed.";
-            return false;
+            if (builderBox != (nint)0) { NativeMemory.Free(builderBox); }
         }
 
         // Shared mode honors the requested rate/channels/format (AAudio converts); read back anyway.

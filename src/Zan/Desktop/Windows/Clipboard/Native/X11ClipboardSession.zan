@@ -35,9 +35,11 @@ internal static class X11ClipboardSession {
     private static List<X11IncrTransfer> transfers = null;
 
     private static nint fnXOpenDisplay = (nint)0;
+    private static nint fnXCloseDisplay = (nint)0;
     private static nint fnXDefaultScreen = (nint)0;
     private static nint fnXRootWindow = (nint)0;
     private static nint fnXCreateSimpleWindow = (nint)0;
+    private static nint fnXDestroyWindow = (nint)0;
     private static nint fnXSelectInput = (nint)0;
     private static nint fnXInternAtom = (nint)0;
     private static nint fnXGetAtomName = (nint)0;
@@ -86,9 +88,11 @@ internal static class X11ClipboardSession {
         if (lib == (nint)0) { lib = Interop.Load("libX11.so"); }
         if (lib == (nint)0) { return false; }
         X11ClipboardSession.fnXOpenDisplay = X11ClipboardSession.Sym(lib, "XOpenDisplay");
+        X11ClipboardSession.fnXCloseDisplay = X11ClipboardSession.Sym(lib, "XCloseDisplay");
         X11ClipboardSession.fnXDefaultScreen = X11ClipboardSession.Sym(lib, "XDefaultScreen");
         X11ClipboardSession.fnXRootWindow = X11ClipboardSession.Sym(lib, "XRootWindow");
         X11ClipboardSession.fnXCreateSimpleWindow = X11ClipboardSession.Sym(lib, "XCreateSimpleWindow");
+        X11ClipboardSession.fnXDestroyWindow = X11ClipboardSession.Sym(lib, "XDestroyWindow");
         X11ClipboardSession.fnXSelectInput = X11ClipboardSession.Sym(lib, "XSelectInput");
         X11ClipboardSession.fnXInternAtom = X11ClipboardSession.Sym(lib, "XInternAtom");
         X11ClipboardSession.fnXGetAtomName = X11ClipboardSession.Sym(lib, "XGetAtomName");
@@ -130,36 +134,57 @@ internal static class X11ClipboardSession {
         }
         nint d = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXOpenDisplay, (nint)0);
         if (d == (nint)0) { return false; }
-        int screen = NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXDefaultScreen, d);
-        nint root = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXRootWindow, d, screen);
-        nint w = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXCreateSimpleWindow, d, root, -10, -10, 1U, 1U, 0U, 0L, 0L);
-        if (w == (nint)0) { return false; }
-        if (X11ClipboardSession.fnXSelectInput != (nint)0) {
-            NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXSelectInput, d, w, X11ClipboardSession.PropertyChangeMask);
+        nint w = (nint)0;
+        nint ev = (nint)0;
+        bool adopted = false;
+        try {
+            int screen = NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXDefaultScreen, d);
+            nint root = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXRootWindow, d, screen);
+            w = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXCreateSimpleWindow, d, root, -10, -10, 1U, 1U, 0U, 0L, 0L);
+            if (w == (nint)0) { return false; }
+            ev = NativeMemory.Alloc(192);
+            if (ev == (nint)0) { return false; }
+            if (X11ClipboardSession.fnXSelectInput != (nint)0) {
+                NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXSelectInput, d, w, X11ClipboardSession.PropertyChangeMask);
+            }
+            X11ClipboardSession.dpy = d;
+            X11ClipboardSession.evBuf = ev;
+            X11ClipboardSession.atomClipboard = X11ClipboardSession.Atom("CLIPBOARD");
+            X11ClipboardSession.atomTargets = X11ClipboardSession.Atom("TARGETS");
+            X11ClipboardSession.atomUtf8 = X11ClipboardSession.Atom("UTF8_STRING");
+            X11ClipboardSession.atomText = X11ClipboardSession.Atom("TEXT");
+            X11ClipboardSession.atomIncr = X11ClipboardSession.Atom("INCR");
+            X11ClipboardSession.atomProperty = X11ClipboardSession.Atom("ZAN_DESKTOP_CLIPBOARD");
+            long units = 0L;
+            if (X11ClipboardSession.fnXExtendedMaxRequestSize != (nint)0) {
+                units = NativeMemory.InvokeWithCC<long>("c", X11ClipboardSession.fnXExtendedMaxRequestSize, d);
+            }
+            if (units <= 0L && X11ClipboardSession.fnXMaxRequestSize != (nint)0) {
+                units = NativeMemory.InvokeWithCC<long>("c", X11ClipboardSession.fnXMaxRequestSize, d);
+            }
+            X11ClipboardSession.chunk = X11Selection.ChunkBytes(units);
+            X11ClipboardSession.offeredAtoms = new List<long>();
+            X11ClipboardSession.offeredTypes = new List<long>();
+            X11ClipboardSession.offeredData = new List<byte[]>();
+            X11ClipboardSession.transfers = new List<X11IncrTransfer>();
+            X11ClipboardSession.win = w;
+            X11ClipboardSession.Flush();
+            adopted = true;
+            return true;
+        } finally {
+            if (!adopted) {
+                X11ClipboardSession.win = (nint)0;
+                X11ClipboardSession.evBuf = (nint)0;
+                X11ClipboardSession.dpy = (nint)0;
+                if (ev != (nint)0) { NativeMemory.Free(ev); }
+                if (w != (nint)0 && X11ClipboardSession.fnXDestroyWindow != (nint)0) {
+                    NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXDestroyWindow, d, w);
+                }
+                if (d != (nint)0 && X11ClipboardSession.fnXCloseDisplay != (nint)0) {
+                    NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXCloseDisplay, d);
+                }
+            }
         }
-        X11ClipboardSession.dpy = d;
-        X11ClipboardSession.evBuf = NativeMemory.Alloc(192);
-        X11ClipboardSession.atomClipboard = X11ClipboardSession.Atom("CLIPBOARD");
-        X11ClipboardSession.atomTargets = X11ClipboardSession.Atom("TARGETS");
-        X11ClipboardSession.atomUtf8 = X11ClipboardSession.Atom("UTF8_STRING");
-        X11ClipboardSession.atomText = X11ClipboardSession.Atom("TEXT");
-        X11ClipboardSession.atomIncr = X11ClipboardSession.Atom("INCR");
-        X11ClipboardSession.atomProperty = X11ClipboardSession.Atom("ZAN_DESKTOP_CLIPBOARD");
-        long units = 0L;
-        if (X11ClipboardSession.fnXExtendedMaxRequestSize != (nint)0) {
-            units = NativeMemory.InvokeWithCC<long>("c", X11ClipboardSession.fnXExtendedMaxRequestSize, d);
-        }
-        if (units <= 0L && X11ClipboardSession.fnXMaxRequestSize != (nint)0) {
-            units = NativeMemory.InvokeWithCC<long>("c", X11ClipboardSession.fnXMaxRequestSize, d);
-        }
-        X11ClipboardSession.chunk = X11Selection.ChunkBytes(units);
-        X11ClipboardSession.offeredAtoms = new List<long>();
-        X11ClipboardSession.offeredTypes = new List<long>();
-        X11ClipboardSession.offeredData = new List<byte[]>();
-        X11ClipboardSession.transfers = new List<X11IncrTransfer>();
-        X11ClipboardSession.win = w;
-        X11ClipboardSession.Flush();
-        return X11ClipboardSession.evBuf != (nint)0;
     }
 
     private static long Atom(string name) {
@@ -176,9 +201,12 @@ internal static class X11ClipboardSession {
         if (atom == 0L || X11ClipboardSession.fnXGetAtomName == (nint)0) { return ""; }
         nint p = NativeMemory.InvokeWithCC<nint>("c", X11ClipboardSession.fnXGetAtomName, X11ClipboardSession.dpy, atom);
         if (p == (nint)0) { return ""; }
-        string? s = Marshal.PtrToStringUtf8(p);
-        if (X11ClipboardSession.fnXFree != (nint)0) { NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXFree, p); }
-        return s != null ? s : "";
+        try {
+            string? s = Marshal.PtrToStringUtf8(p);
+            return s != null ? s : "";
+        } finally {
+            if (X11ClipboardSession.fnXFree != (nint)0) { NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXFree, p); }
+        }
     }
 
     private static void Flush() {
@@ -336,11 +364,14 @@ internal static class X11ClipboardSession {
             for (int i = 1; i < n; i = i + 1) { list[i] = X11ClipboardSession.offeredAtoms[i - 1]; }
             nint buf = NativeMemory.Alloc(n * 8);
             if (buf != (nint)0) {
-                Marshal.Copy(list, 0, buf, n);
-                NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXChangeProperty, X11ClipboardSession.dpy, requestor, property,
-                    X11Selection.AtomXaAtom, 32, 0, buf, n);
-                NativeMemory.Free(buf);
-                ok = true;
+                try {
+                    Marshal.Copy(list, 0, buf, n);
+                    NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXChangeProperty, X11ClipboardSession.dpy, requestor, property,
+                        X11Selection.AtomXaAtom, 32, 0, buf, n);
+                    ok = true;
+                } finally {
+                    NativeMemory.Free(buf);
+                }
             }
         } else if (serves) {
             int idx = X11ClipboardSession.FindOffer(target);
@@ -553,12 +584,15 @@ internal static class X11ClipboardSession {
         if (remain <= 0L) { return; }
         nint pfd = NativeMemory.Alloc(8);
         if (pfd == (nint)0) { return; }
-        int fd = NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXConnectionNumber, X11ClipboardSession.dpy);
-        Marshal.WriteInt32(pfd, 0, fd);
-        Marshal.WriteInt16(pfd, 4, (short)1);
-        Marshal.WriteInt16(pfd, 6, (short)0);
-        X11SessionNative.PosixPoll(pfd, 1L, remain > 50L ? 50 : (int)remain);
-        NativeMemory.Free(pfd);
+        try {
+            int fd = NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXConnectionNumber, X11ClipboardSession.dpy);
+            Marshal.WriteInt32(pfd, 0, fd);
+            Marshal.WriteInt16(pfd, 4, (short)1);
+            Marshal.WriteInt16(pfd, 6, (short)0);
+            X11SessionNative.PosixPoll(pfd, 1L, remain > 50L ? 50 : (int)remain);
+        } finally {
+            NativeMemory.Free(pfd);
+        }
     }
 
     // 读本窗口上的 property（读后删除）：返回字节数（INCR 头为 0），-1 失败，-2 property 不存在（陈旧通知）。32 位格式（ATOM 列表）按 long 展开存放。
@@ -577,27 +611,30 @@ internal static class X11ClipboardSession {
             long count = Marshal.ReadInt64(outs, 16);
             long after = Marshal.ReadInt64(outs, 24);
             nint data = Marshal.ReadIntPtr(outs, 32);
-            int verdict = X11Selection.TakeVerdict(rc, t, after, X11ClipboardSession.atomIncr);
-            int result = verdict == X11Selection.TakeAbsent ? X11Selection.TakeAbsent : -1;
-            if (verdict == X11Selection.TakeIncrHeader || verdict == X11Selection.TakeData) {
-                type = t;
-                format = f;
-                if (verdict == X11Selection.TakeIncrHeader) {
-                    result = 0;
-                } else {
-                    // Xlib 把 32 位格式的条目存成 long（LP64 上 8 字节）。
-                    int unit = f == 32 ? 8 : (f == 16 ? 2 : 1);
-                    int n = (int)count * unit;
-                    if (n > 0 && data != (nint)0) {
-                        byte[] b = new byte[n];
-                        Marshal.Copy(data, b, 0, n);
-                        chunks.Add(b);
+            try {
+                int verdict = X11Selection.TakeVerdict(rc, t, after, X11ClipboardSession.atomIncr);
+                int result = verdict == X11Selection.TakeAbsent ? X11Selection.TakeAbsent : -1;
+                if (verdict == X11Selection.TakeIncrHeader || verdict == X11Selection.TakeData) {
+                    type = t;
+                    format = f;
+                    if (verdict == X11Selection.TakeIncrHeader) {
+                        result = 0;
+                    } else {
+                        // Xlib 把 32 位格式的条目存成 long（LP64 上 8 字节）。
+                        int unit = f == 32 ? 8 : (f == 16 ? 2 : 1);
+                        int n = (int)count * unit;
+                        if (n > 0 && data != (nint)0) {
+                            byte[] b = new byte[n];
+                            Marshal.Copy(data, b, 0, n);
+                            chunks.Add(b);
+                        }
+                        result = n > 0 ? n : 0;
                     }
-                    result = n > 0 ? n : 0;
                 }
+                return result;
+            } finally {
+                if (data != (nint)0 && X11ClipboardSession.fnXFree != (nint)0) { NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXFree, data); }
             }
-            if (data != (nint)0 && X11ClipboardSession.fnXFree != (nint)0) { NativeMemory.InvokeWithCC<int>("c", X11ClipboardSession.fnXFree, data); }
-            return result;
         } finally {
             NativeMemory.Free(outs);
         }

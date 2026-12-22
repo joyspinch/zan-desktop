@@ -102,11 +102,14 @@ public class UiElement : IDisposable {
             UiElement.fnSysAlloc = Interop.Entry("oleaut32.dll", "SysAllocString");
         }
         if (UiElement.fnSysAlloc == 0) { return 0; }
-        nint w = Wide.Of(s);
-        SysAllocStringFn call = (SysAllocStringFn)UiElement.fnSysAlloc;
-        nint bstr = call(w);
-        Wide.Free(w);
-        return bstr;
+        nint w = Wide.Of(s != null ? s : "");
+        if (w == 0) { return 0; }
+        try {
+            SysAllocStringFn call = (SysAllocStringFn)UiElement.fnSysAlloc;
+            return call(w);
+        } finally {
+            Wide.Free(w);
+        }
     }
 
     // 释放 BSTR（SysFreeString）；0 直接忽略。
@@ -124,9 +127,11 @@ public class UiElement : IDisposable {
     // 读取并释放一个 BSTR out 参数。
     private static string TakeBstr(nint bstr) {
         if (bstr == 0) { return ""; }
-        string s = Wide.Read(bstr);
-        UiElement.FreeBstr(bstr);
-        return s;
+        try {
+            return Wide.Read(bstr);
+        } finally {
+            UiElement.FreeBstr(bstr);
+        }
     }
 
     // 清理 VARIANT 内部持有的 BSTR/IDispatch/SAFEARRAY 等 COM 资源。
@@ -523,8 +528,11 @@ public class UiElement : IDisposable {
                         NativeMemory.Free(hwndCell);
                     }
                     nint iacc = resolved;
-                    if (iacc == 0) { iacc = Com.Query(raw, IID_IACCESSIBLE); }
-                    Com.Release(raw);
+                    try {
+                        if (iacc == 0) { iacc = Com.Query(raw, IID_IACCESSIBLE); }
+                    } finally {
+                        Com.Release(raw);
+                    }
                     new Span<short>(variant, 1)[0] = 0;
                     if (iacc != 0) {
                         list.Add(new UiElement(iacc, CHILD_SELF));
@@ -564,8 +572,12 @@ public class UiElement : IDisposable {
             return new UiElement((nint)0, 0);
         }
         if (pdisp == 0) { return new UiElement((nint)0, 0); }
-        nint iacc = Com.Query(pdisp, IID_IACCESSIBLE);
-        Com.Release(pdisp);
+        nint iacc = 0;
+        try {
+            iacc = Com.Query(pdisp, IID_IACCESSIBLE);
+        } finally {
+            Com.Release(pdisp);
+        }
         if (iacc == 0) { return new UiElement((nint)0, 0); }
         return new UiElement(iacc, CHILD_SELF);
         #else
@@ -597,8 +609,12 @@ public class UiElement : IDisposable {
         if (!Com.Ok(hr)) { return new UiElement((nint)0, 0); }
         if (vt == 3) { return new UiElement(Com.Keep(acc), (int)raw); }
         if (vt != 9 || raw == 0) { return new UiElement((nint)0, 0); }
-        nint iacc = Com.Query(raw, IID_IACCESSIBLE);
-        Com.Release(raw);
+        nint iacc = 0;
+        try {
+            iacc = Com.Query(raw, IID_IACCESSIBLE);
+        } finally {
+            Com.Release(raw);
+        }
         if (iacc == 0) { return new UiElement((nint)0, 0); }
         return new UiElement(iacc, CHILD_SELF);
         #else

@@ -45,54 +45,38 @@ public partial class AudioDevice {
             return false;
         }
 
-        nint nameBuf = NativeMemory.Alloc(8);
-        nint outPcmBox = NativeMemory.Alloc(8);
-        if (nameBuf == (nint)0 || outPcmBox == (nint)0) {
-            if (nameBuf != (nint)0) { NativeMemory.Free(nameBuf); }
-            if (outPcmBox != (nint)0) { NativeMemory.Free(outPcmBox); }
-            this.lastError = "ALSA: out of memory allocating open parameters.";
-            this.CloseLinux();
-            return false;
-        }
-        NativeMemory.PutString(nameBuf, 0, "default", 7);
-        Marshal.WriteByte(nameBuf, 7, 0);
-        Marshal.WriteIntPtr(outPcmBox, 0, (nint)0);
+        nint nameBuf = (nint)0;
+        nint outPcmBox = (nint)0;
+        bool opened = false;
+        try {
+            nameBuf = NativeMemory.Alloc(8);
+            outPcmBox = NativeMemory.Alloc(8);
+            if (nameBuf == (nint)0 || outPcmBox == (nint)0) {
+                this.lastError = "ALSA: out of memory allocating open parameters.";
+                return false;
+            }
+            NativeMemory.PutString(nameBuf, 0, "default", 7);
+            Marshal.WriteByte(nameBuf, 7, 0);
+            Marshal.WriteIntPtr(outPcmBox, 0, (nint)0);
 
-        int err = NativeMemory.InvokeWithCC<int>(
-            "c",
-            this.fnSndPcmOpen,
-            outPcmBox,
-            nameBuf,
-            AudioDevice.AlsaStreamPlayback,
-            0);
+            int err = NativeMemory.InvokeWithCC<int>(
+                "c",
+                this.fnSndPcmOpen,
+                outPcmBox,
+                nameBuf,
+                AudioDevice.AlsaStreamPlayback,
+                0);
 
-        nint pcm = Marshal.ReadIntPtr(outPcmBox, 0);
-        NativeMemory.Free(nameBuf);
-        NativeMemory.Free(outPcmBox);
+            nint pcm = Marshal.ReadIntPtr(outPcmBox, 0);
+            if (err < 0 || pcm == (nint)0) {
+                this.lastError = "ALSA: snd_pcm_open failed on default device.";
+                return false;
+            }
+            this.alsaPcmHandle = pcm;
 
-        if (err < 0 || pcm == (nint)0) {
-            this.lastError = "ALSA: snd_pcm_open failed on default device.";
-            this.CloseLinux();
-            return false;
-        }
-        this.alsaPcmHandle = pcm;
+            uint latencyUs = (uint)(((long)this.config.BufferFrames * (long)this.config.BufferCount * 1000000L) / (long)this.config.SampleRate);
+            if (latencyUs < 20000U) { latencyUs = 20000U; }
 
-        uint latencyUs = (uint)(((long)this.config.BufferFrames * (long)this.config.BufferCount * 1000000L) / (long)this.config.SampleRate);
-        if (latencyUs < 20000U) { latencyUs = 20000U; }
-
-        err = NativeMemory.InvokeWithCC<int>(
-            "c",
-            this.fnSndPcmSetParams,
-            pcm,
-            AudioDevice.AlsaFormatS16Le,
-            AudioDevice.AlsaAccessRwInterleaved,
-            (uint)this.config.Channels,
-            (uint)this.config.SampleRate,
-            1,
-            latencyUs);
-
-        if (err < 0) {
-            int fallbackRate = this.config.SampleRate == 48000 ? 44100 : 48000;
             err = NativeMemory.InvokeWithCC<int>(
                 "c",
                 this.fnSndPcmSetParams,
@@ -100,30 +84,49 @@ public partial class AudioDevice {
                 AudioDevice.AlsaFormatS16Le,
                 AudioDevice.AlsaAccessRwInterleaved,
                 (uint)this.config.Channels,
-                (uint)fallbackRate,
+                (uint)this.config.SampleRate,
                 1,
                 latencyUs);
-            if (err >= 0) {
-                this.config.SampleRate = fallbackRate;
+
+            if (err < 0) {
+                int fallbackRate = this.config.SampleRate == 48000 ? 44100 : 48000;
+                err = NativeMemory.InvokeWithCC<int>(
+                    "c",
+                    this.fnSndPcmSetParams,
+                    pcm,
+                    AudioDevice.AlsaFormatS16Le,
+                    AudioDevice.AlsaAccessRwInterleaved,
+                    (uint)this.config.Channels,
+                    (uint)fallbackRate,
+                    1,
+                    latencyUs);
+                if (err >= 0) {
+                    this.config.SampleRate = fallbackRate;
+                }
+            }
+
+            if (err < 0) {
+                this.lastError = "ALSA: snd_pcm_set_params failed.";
+                return false;
+            }
+
+            int pcmBytes = this.config.BufferFrames * this.config.Channels * 2;
+            this.alsaPcmBufPtr = NativeMemory.Alloc(pcmBytes);
+            if (this.alsaPcmBufPtr == (nint)0) {
+                this.lastError = "ALSA: out of memory allocating PCM output buffer.";
+                return false;
+            }
+
+            this.isOpen = true;
+            opened = true;
+            return true;
+        } finally {
+            if (outPcmBox != (nint)0) { NativeMemory.Free(outPcmBox); }
+            if (nameBuf != (nint)0) { NativeMemory.Free(nameBuf); }
+            if (!opened) {
+                this.CloseLinux();
             }
         }
-
-        if (err < 0) {
-            this.lastError = "ALSA: snd_pcm_set_params failed.";
-            this.CloseLinux();
-            return false;
-        }
-
-        int pcmBytes = this.config.BufferFrames * this.config.Channels * 2;
-        this.alsaPcmBufPtr = NativeMemory.Alloc(pcmBytes);
-        if (this.alsaPcmBufPtr == (nint)0) {
-            this.lastError = "ALSA: out of memory allocating PCM output buffer.";
-            this.CloseLinux();
-            return false;
-        }
-
-        this.isOpen = true;
-        return true;
     }
 
     bool StartLinux() {
