@@ -1,4 +1,5 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
 namespace Zan.Desktop.Media;
 
@@ -19,17 +20,17 @@ public class AudioVoice {
 
     // 声音仍在响时为真；播完或已 Stop 即 false（句柄按世代号失效）。
     public bool IsPlaying() {
-        return AudioNative.VoicePlaying(this.handle);
+        return AudioEngine.VoicePlaying(this.handle);
     }
 
     // 这一个声音的音量（会再乘上主音量）。
     public void SetGain(double gain) {
-        AudioNative.VoiceSetGain(this.handle, gain);
+        AudioEngine.VoiceSetGain(this.handle, gain);
     }
 
     // 停掉这一个声音并使句柄失效；对已失效句柄无操作。
     public void Stop() {
-        AudioNative.VoiceStop(this.handle);
+        AudioEngine.VoiceStop(this.handle);
         this.handle = 0;
     }
 }

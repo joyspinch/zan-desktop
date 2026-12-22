@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+#if !WINDOWS && !MACOS && !IOS && !WASM32
 using Zan.Diagnostics;
+#endif
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -102,34 +104,28 @@ public class Clipboard {
         Clipboard.WinCloseClipboard();
         return true;
         #else
+        #if !MACOS && !IOS && !WASM32
         return Clipboard.NativeOk() || Clipboard.PosixTool() != Clipboard.ToolNone();
+        #else
+        return Clipboard.NativeOk();
+        #endif
         #endif
     }
 
     // ---- POSIX 后端（Wayland / X11 / macOS 的剪贴板工具）--------------
 
-    // 无可用剪贴板工具。
-    private static int ToolNone() { return 0; }
-    // Wayland：wl-copy / wl-paste。
-    private static int ToolWayland() { return 1; }   // wl-copy / wl-paste
-    // X11：xclip（支持 -t 目标）。
-    private static int ToolXclip() { return 2; }     // xclip（支持 -t 目标）
-    // X11：xsel（只有纯文本）。
-    private static int ToolXsel() { return 3; }      // xsel（只有纯文本）
-    // macOS：pbcopy / pbpaste。
-    private static int ToolPasteboard() { return 4; }// pbcopy / pbpaste
-
-    // pbcopy/pbpaste 按 locale 环境变量决定文本编码；LANG 没设时（launchd
-    // 起的进程、ctest、IDE 子进程都常见）退回 __CF_USER_TEXT_ENCODING 的
-    // 系统旧编码（中文系统是 MacChineseSimp），UTF-8 正文在写-读往返里被
-    // 改写或丢光。我们读写临时文件和管道的都是 UTF-8，所以固定一个 UTF-8
-    // locale；LC_ALL 优先级最高，用户 LANG 是 GBK 之类时也一样稳。
-    private static string PasteboardLocale() { return "LC_ALL=en_US.UTF-8"; }
-
     // POSIX 侧文本 MIME 类型。
     private static string MimeText() { return "text/plain;charset=utf-8"; }
     // POSIX 侧文件列表 MIME 类型（freedesktop 拖放/粘贴格式）。
     public static string MimeUriList() { return "text/uri-list"; }
+
+    #if !WINDOWS && !MACOS && !IOS && !WASM32
+    private static int ToolNone() { return 0; }
+    private static int ToolWayland() { return 1; }
+    private static int ToolXclip() { return 2; }
+    private static int ToolXsel() { return 3; }
+    private static int ToolPasteboard() { return 4; }
+    private static string PasteboardLocale() { return "LC_ALL=en_US.UTF-8"; }
 
     // PATH 里是否存在名为 `name` 的命令。
     private static bool HaveCommand(string name) {
@@ -174,6 +170,8 @@ public class Clipboard {
             + Guid.New() + ".tmp";
     }
 
+    #endif
+
     // ---- 原生后端（macOS NSPasteboard / Linux 自持 X11 选区）----------------
 
     // 原生剪贴板可用时为 true；false 才退回剪贴板工具子进程。
@@ -205,7 +203,11 @@ public class Clipboard {
     // 读 `mime`：原生优先，没有显示时走工具。
     private static string ReadMime(string mime) {
         if (Clipboard.NativeOk()) { return Clipboard.NativeRead(mime); }
+        #if !WINDOWS && !MACOS && !IOS && !WASM32
         return Clipboard.PosixRead(Clipboard.PosixTool(), mime);
+        #else
+        return "";
+        #endif
     }
 
     // 路径列表 -> text/uri-list（每行一个 file:// URI，CRLF 分隔）。
@@ -269,6 +271,7 @@ public class Clipboard {
         return list;
     }
 
+    #if !WINDOWS && !MACOS && !IOS && !WASM32
     // 读取 `mime` 目标的剪贴板内容；没有该目标时返回 ""。
     private static string PosixRead(int tool, string mime) {
         if (tool == Clipboard.ToolNone()) { Clipboard.NoTool(); }
@@ -365,6 +368,8 @@ public class Clipboard {
         return rc == 0;
     }
 
+    #endif
+
     // 剪贴板上有 Unicode 文本时为 true。
     public static bool HasText() {
         #if WINDOWS
@@ -443,8 +448,12 @@ public class Clipboard {
             return X11ClipboardSession.Publish(text, null, null);
             #endif
         }
+        #if !MACOS && !IOS && !WASM32
         return Clipboard.PosixWrite(Clipboard.PosixTool(),
                                     Clipboard.MimeText(), text);
+        #else
+        return false;
+        #endif
         #endif
     }
 
@@ -468,6 +477,7 @@ public class Clipboard {
             #endif
             return;
         }
+#if !MACOS && !IOS && !WASM32
         int tool = Clipboard.PosixTool();
         if (tool == Clipboard.ToolWayland()) {
             List<string> args = new List<string>();
@@ -481,6 +491,7 @@ public class Clipboard {
         } else {
             Clipboard.PosixWrite(tool, Clipboard.MimeText(), "");
         }
+        #endif
         #endif
     }
 
@@ -534,9 +545,12 @@ public class Clipboard {
         }
         #else
         if (Clipboard.NativeOk()) { return Clipboard.NativeSetFiles(paths); }
-        // freedesktop 的文件拖放/粘贴格式是 text/uri-list
+        #if !MACOS && !IOS && !WASM32
         return Clipboard.PosixWrite(Clipboard.PosixTool(),
                                     Clipboard.MimeUriList(), Clipboard.UriList(paths));
+        #else
+        return false;
+        #endif
         #endif
     }
 
@@ -662,6 +676,7 @@ public class Clipboard {
         }
         #else
         if (Clipboard.NativeOk()) { return Clipboard.NativeMimeTypes(); }
+#if !MACOS && !IOS && !WASM32
         int tool = Clipboard.PosixTool();
         List<string> args = new List<string>();
         string exe = "";
@@ -687,6 +702,7 @@ public class Clipboard {
             string t = r.lines[i].Trim();
             if (t.Length > 0) { list.Add(t); }
         }
+        #endif
         #endif
         return list;
     }

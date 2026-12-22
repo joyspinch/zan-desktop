@@ -8,14 +8,14 @@ namespace Zan.Desktop.Windows;
 // macOS 进程内 AppKit / CoreGraphics 原生桥接（动态加载系统框架，零 osascript 子进程，零 C 驱动依赖）。
 internal static class MacDesktopBridge {
     private static bool loaded = false;
-    private static nint objcLib = (nint)0;
+    internal static nint objcLib = (nint)0;
     private static nint appKitLib = (nint)0;
     private static nint cgLib = (nint)0;
     private static nint cfLib = (nint)0;
 
     private static nint fnObjcGetClass = (nint)0;
     private static nint fnSelRegisterName = (nint)0;
-    private static nint fnObjcMsgSend = (nint)0;
+    internal static nint fnObjcMsgSend = (nint)0;
     private static nint fnPoolPush = (nint)0;
     private static nint fnPoolPop = (nint)0;
 
@@ -29,7 +29,7 @@ internal static class MacDesktopBridge {
     private static nint fnNsBitsPerPixel = (nint)0;
     private static nint fnCfRelease = (nint)0;
 
-    private static bool EnsureLoaded() {
+    internal static bool EnsureLoaded() {
         if (MacDesktopBridge.loaded) { return MacDesktopBridge.fnObjcMsgSend != (nint)0; }
         MacDesktopBridge.loaded = true;
         MacDesktopBridge.objcLib = Interop.Load("/usr/lib/libobjc.A.dylib");
@@ -60,18 +60,18 @@ internal static class MacDesktopBridge {
         return MacDesktopBridge.fnObjcMsgSend != (nint)0;
     }
 
-    private static nint PoolPush() {
+    internal static nint PoolPush() {
         if (MacDesktopBridge.fnPoolPush == (nint)0) { return (nint)0; }
         return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnPoolPush);
     }
 
-    private static void PoolPop(nint pool) {
+    internal static void PoolPop(nint pool) {
         if (pool != (nint)0 && MacDesktopBridge.fnPoolPop != (nint)0) {
             NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnPoolPop, pool);
         }
     }
 
-    private static nint Cls(string name) {
+    internal static nint Cls(string name) {
         if (MacDesktopBridge.fnObjcGetClass == (nint)0) { return (nint)0; }
         nint p = Marshal.StringToHGlobalUtf8(name);
         if (p == (nint)0) { return (nint)0; }
@@ -82,7 +82,7 @@ internal static class MacDesktopBridge {
         }
     }
 
-    private static nint Sel(string name) {
+    internal static nint Sel(string name) {
         if (MacDesktopBridge.fnSelRegisterName == (nint)0) { return (nint)0; }
         nint p = Marshal.StringToHGlobalUtf8(name);
         if (p == (nint)0) { return (nint)0; }
@@ -93,7 +93,7 @@ internal static class MacDesktopBridge {
         }
     }
 
-    private static nint NsStr(string text) {
+    internal static nint NsStr(string text) {
         nint cls = MacDesktopBridge.Cls("NSString");
         nint sel = MacDesktopBridge.Sel("stringWithUTF8String:");
         if (cls == (nint)0 || sel == (nint)0) { return (nint)0; }
@@ -106,12 +106,20 @@ internal static class MacDesktopBridge {
         }
     }
 
-    private static nint Msg0(nint obj, nint sel) {
+    internal static nint Send(nint obj, string sel) {
+        return MacDesktopBridge.Msg0(obj, MacDesktopBridge.Sel(sel));
+    }
+
+    internal static nint Send1(nint obj, string sel, nint a1) {
+        return MacDesktopBridge.Msg1(obj, MacDesktopBridge.Sel(sel), a1);
+    }
+
+    internal static nint Msg0(nint obj, nint sel) {
         if (obj == (nint)0 || sel == (nint)0) { return (nint)0; }
         return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
     }
 
-    private static nint Msg1(nint obj, nint sel, nint a1) {
+    internal static nint Msg1(nint obj, nint sel, nint a1) {
         if (obj == (nint)0 || sel == (nint)0) { return (nint)0; }
         return NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel, a1);
     }
@@ -121,7 +129,7 @@ internal static class MacDesktopBridge {
         return NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
     }
 
-    private static long MsgLong0(nint obj, nint sel) {
+    internal static long MsgLong0(nint obj, nint sel) {
         if (obj == (nint)0 || sel == (nint)0) { return 0L; }
         return NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnObjcMsgSend, obj, sel);
     }
@@ -408,7 +416,7 @@ internal static class MacDesktopBridge {
         }
     }
 
-    private static string ReadNsStr(nint nsStr) {
+    internal static string ReadNsStr(nint nsStr) {
         if (nsStr == (nint)0) { return ""; }
         nint cstr = MacDesktopBridge.Msg0(nsStr, MacDesktopBridge.Sel("UTF8String"));
         if (cstr == (nint)0) { return ""; }

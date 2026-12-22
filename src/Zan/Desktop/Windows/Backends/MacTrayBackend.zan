@@ -8,14 +8,8 @@ namespace Zan.Desktop.Windows;
 
 internal delegate void MacTrayImpFn(nint self, nint cmd, nint sender);
 
-// macOS 纯 Zan NSStatusItem 系统托盘后端（动态加载 libobjc / AppKit，零 C 驱动依赖）。
 internal static class MacTrayBackend {
     private static bool loaded = false;
-    private static nint objcLib = (nint)0;
-    private static nint appKitLib = (nint)0;
-    private static nint fnObjcGetClass = (nint)0;
-    private static nint fnSelRegisterName = (nint)0;
-    private static nint fnObjcMsgSend = (nint)0;
     private static nint fnObjcAllocateClassPair = (nint)0;
     private static nint fnClassAddMethod = (nint)0;
     private static nint fnObjcRegisterClassPair = (nint)0;
@@ -30,54 +24,15 @@ internal static class MacTrayBackend {
     private static Queue<int> queue;
     private static Semaphore sem;
 
-    private static nint MacClass(string name) {
-        if (MacTrayBackend.fnObjcGetClass == (nint)0) { return (nint)0; }
-        nint p = Marshal.StringToHGlobalUtf8(name);
-        if (p == (nint)0) { return (nint)0; }
-        try {
-            return NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcGetClass, p);
-        } finally {
-            Marshal.FreeHGlobal(p);
-        }
-    }
-
-    private static nint MacSel(string name) {
-        if (MacTrayBackend.fnSelRegisterName == (nint)0) { return (nint)0; }
-        nint p = Marshal.StringToHGlobalUtf8(name);
-        if (p == (nint)0) { return (nint)0; }
-        try {
-            return NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnSelRegisterName, p);
-        } finally {
-            Marshal.FreeHGlobal(p);
-        }
-    }
-
-    private static nint MacNsString(string text) {
-        nint cls = MacTrayBackend.MacClass("NSString");
-        nint sel = MacTrayBackend.MacSel("stringWithUTF8String:");
-        if (cls == (nint)0 || sel == (nint)0) { return (nint)0; }
-        nint utf8 = Marshal.StringToHGlobalUtf8(text != null ? text : "");
-        if (utf8 == (nint)0) { return (nint)0; }
-        try {
-            return NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, cls, sel, utf8);
-        } finally {
-            Marshal.FreeHGlobal(utf8);
-        }
-    }
-
     private static bool EnsureLoaded() {
-        if (MacTrayBackend.loaded) { return MacTrayBackend.fnObjcMsgSend != (nint)0; }
-        MacTrayBackend.loaded = true;
-        MacTrayBackend.objcLib = Interop.Load("/usr/lib/libobjc.A.dylib");
-        MacTrayBackend.appKitLib = Interop.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
-        if (MacTrayBackend.objcLib == (nint)0 || MacTrayBackend.appKitLib == (nint)0) { return false; }
-        MacTrayBackend.fnObjcGetClass = Interop.Symbol(MacTrayBackend.objcLib, "objc_getClass");
-        MacTrayBackend.fnSelRegisterName = Interop.Symbol(MacTrayBackend.objcLib, "sel_registerName");
-        MacTrayBackend.fnObjcMsgSend = Interop.Symbol(MacTrayBackend.objcLib, "objc_msgSend");
-        MacTrayBackend.fnObjcAllocateClassPair = Interop.Symbol(MacTrayBackend.objcLib, "objc_allocateClassPair");
-        MacTrayBackend.fnClassAddMethod = Interop.Symbol(MacTrayBackend.objcLib, "class_addMethod");
-        MacTrayBackend.fnObjcRegisterClassPair = Interop.Symbol(MacTrayBackend.objcLib, "objc_registerClassPair");
-        return MacTrayBackend.fnObjcMsgSend != (nint)0;
+        if (!MacDesktopBridge.EnsureLoaded()) { return false; }
+        if (!MacTrayBackend.loaded) {
+            MacTrayBackend.loaded = true;
+            MacTrayBackend.fnObjcAllocateClassPair = Interop.Symbol(MacDesktopBridge.objcLib, "objc_allocateClassPair");
+            MacTrayBackend.fnClassAddMethod = Interop.Symbol(MacDesktopBridge.objcLib, "class_addMethod");
+            MacTrayBackend.fnObjcRegisterClassPair = Interop.Symbol(MacDesktopBridge.objcLib, "objc_registerClassPair");
+        }
+        return true;
     }
 
     private static void PushEvent(int ev) {
@@ -92,17 +47,17 @@ internal static class MacTrayBackend {
 
     private static void OnTrayClick(nint self, nint cmd, nint sender) {
         int ev = 1; // left click
-        nint appCls = MacTrayBackend.MacClass("NSApplication");
+        nint appCls = MacDesktopBridge.Cls("NSApplication");
         if (appCls != (nint)0) {
-            nint app = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, appCls, MacTrayBackend.MacSel("sharedApplication"));
+            nint app = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, appCls, MacDesktopBridge.Sel("sharedApplication"));
             if (app != (nint)0) {
-                nint curEv = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, app, MacTrayBackend.MacSel("currentEvent"));
+                nint curEv = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, app, MacDesktopBridge.Sel("currentEvent"));
                 if (curEv != (nint)0) {
-                    long t = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, curEv, MacTrayBackend.MacSel("type"));
+                    long t = NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnObjcMsgSend, curEv, MacDesktopBridge.Sel("type"));
                     if (t == 3L || t == 4L) {
                         ev = 3; // right click (TrayIcon: 1=left, 2=dblclick, 3=right, 4=middle)
                     } else {
-                        long clicks = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, curEv, MacTrayBackend.MacSel("clickCount"));
+                        long clicks = NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnObjcMsgSend, curEv, MacDesktopBridge.Sel("clickCount"));
                         if (clicks >= 2L) { ev = 2; }
                     }
                 }
@@ -112,8 +67,8 @@ internal static class MacTrayBackend {
     }
 
     private static void OnMenuItem(nint self, nint cmd, nint sender) {
-        if (sender == (nint)0 || MacTrayBackend.fnObjcMsgSend == (nint)0) { return; }
-        long tag = NativeMemory.InvokeWithCC<long>("c", MacTrayBackend.fnObjcMsgSend, sender, MacTrayBackend.MacSel("tag"));
+        if (sender == (nint)0 || MacDesktopBridge.fnObjcMsgSend == (nint)0) { return; }
+        long tag = NativeMemory.InvokeWithCC<long>("c", MacDesktopBridge.fnObjcMsgSend, sender, MacDesktopBridge.Sel("tag"));
         if (tag > 0L) {
             MacTrayBackend.PushEvent(65536 + (int)tag);
         }
@@ -124,9 +79,9 @@ internal static class MacTrayBackend {
         if (MacTrayBackend.fnObjcAllocateClassPair == (nint)0 || MacTrayBackend.fnClassAddMethod == (nint)0 || MacTrayBackend.fnObjcRegisterClassPair == (nint)0) {
             return (nint)0;
         }
-        nint cls = MacTrayBackend.MacClass("ZanPureMacTrayTarget");
+        nint cls = MacDesktopBridge.Cls("ZanPureMacTrayTarget");
         if (cls == (nint)0) {
-            nint nsObj = MacTrayBackend.MacClass("NSObject");
+            nint nsObj = MacDesktopBridge.Cls("NSObject");
             if (nsObj == (nint)0) { return (nint)0; }
             nint namePtr = Marshal.StringToHGlobalUtf8("ZanPureMacTrayTarget");
             nint typesPtr = Marshal.StringToHGlobalUtf8("v@:@");
@@ -135,8 +90,8 @@ internal static class MacTrayBackend {
                 if (cls != (nint)0) {
                     MacTrayBackend.onClickDelegate = MacTrayBackend.OnTrayClick;
                     MacTrayBackend.onMenuDelegate = MacTrayBackend.OnMenuItem;
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnClassAddMethod, cls, MacTrayBackend.MacSel("onTrayClick:"), (nint)MacTrayBackend.onClickDelegate, typesPtr);
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnClassAddMethod, cls, MacTrayBackend.MacSel("onMenuItem:"), (nint)MacTrayBackend.onMenuDelegate, typesPtr);
+                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnClassAddMethod, cls, MacDesktopBridge.Sel("onTrayClick:"), (nint)MacTrayBackend.onClickDelegate, typesPtr);
+                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnClassAddMethod, cls, MacDesktopBridge.Sel("onMenuItem:"), (nint)MacTrayBackend.onMenuDelegate, typesPtr);
                     NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcRegisterClassPair, cls);
                 }
             } finally {
@@ -145,9 +100,9 @@ internal static class MacTrayBackend {
             }
         }
         if (cls == (nint)0) { return (nint)0; }
-        nint alloc = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, cls, MacTrayBackend.MacSel("alloc"));
+        nint alloc = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, cls, MacDesktopBridge.Sel("alloc"));
         if (alloc == (nint)0) { return (nint)0; }
-        MacTrayBackend.targetObj = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, alloc, MacTrayBackend.MacSel("init"));
+        MacTrayBackend.targetObj = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, alloc, MacDesktopBridge.Sel("init"));
         return MacTrayBackend.targetObj;
     }
 
@@ -160,66 +115,66 @@ internal static class MacTrayBackend {
             if (MacTrayBackend.sem == null) { MacTrayBackend.sem = new Semaphore(0, 1024); }
             MacTrayBackend.live = 1;
         }
-        nint barCls = MacTrayBackend.MacClass("NSStatusBar");
+        nint barCls = MacDesktopBridge.Cls("NSStatusBar");
         if (barCls == (nint)0) {
             lock (MacTrayBackend.trayLock) { MacTrayBackend.live = 0; }
             return 0;
         }
-        nint bar = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, barCls, MacTrayBackend.MacSel("systemStatusBar"));
+        nint bar = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, barCls, MacDesktopBridge.Sel("systemStatusBar"));
         if (bar == (nint)0) {
             lock (MacTrayBackend.trayLock) { MacTrayBackend.live = 0; }
             return 0;
         }
         // NSSquareStatusItemLength = -2.0
-        nint item = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, bar, MacTrayBackend.MacSel("statusItemWithLength:"), -2.0);
+        nint item = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, bar, MacDesktopBridge.Sel("statusItemWithLength:"), -2.0);
         if (item == (nint)0) {
             lock (MacTrayBackend.trayLock) { MacTrayBackend.live = 0; }
             return 0;
         }
-        NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, item, MacTrayBackend.MacSel("retain"));
+        NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, item, MacDesktopBridge.Sel("retain"));
         MacTrayBackend.statusItem = item;
 
         nint target = MacTrayBackend.EnsureTarget();
-        nint btn = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, item, MacTrayBackend.MacSel("button"));
+        nint btn = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, item, MacDesktopBridge.Sel("button"));
         if (btn != (nint)0) {
             if (target != (nint)0) {
-                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setTarget:"), target);
-                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setAction:"), MacTrayBackend.MacSel("onTrayClick:"));
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setTarget:"), target);
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setAction:"), MacDesktopBridge.Sel("onTrayClick:"));
                 // NSEventMaskLeftMouseUp (1<<2) | NSEventMaskRightMouseUp (1<<4) = 0x14
-                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("sendActionOn:"), 0x14L);
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("sendActionOn:"), 0x14L);
             }
             if (tooltip != null && tooltip.Length > 0) {
-                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setToolTip:"), MacTrayBackend.MacNsString(tooltip));
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setToolTip:"), MacDesktopBridge.NsStr(tooltip));
             }
             bool iconApplied = false;
-            nint imgCls = MacTrayBackend.MacClass("NSImage");
+            nint imgCls = MacDesktopBridge.Cls("NSImage");
             if (iconPath != null && iconPath.Length > 0 && imgCls != (nint)0) {
-                nint allocImg = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, imgCls, MacTrayBackend.MacSel("alloc"));
+                nint allocImg = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, imgCls, MacDesktopBridge.Sel("alloc"));
                 if (allocImg != (nint)0) {
-                    nint img = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, allocImg, MacTrayBackend.MacSel("initWithContentsOfFile:"), MacTrayBackend.MacNsString(iconPath));
+                    nint img = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, allocImg, MacDesktopBridge.Sel("initWithContentsOfFile:"), MacDesktopBridge.NsStr(iconPath));
                     if (img != (nint)0) {
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setSize:"), 18.0, 18.0);
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("setTemplate:"), 1);
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setImage:"), img);
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, img, MacTrayBackend.MacSel("release"));
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, img, MacDesktopBridge.Sel("setSize:"), 18.0, 18.0);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, img, MacDesktopBridge.Sel("setTemplate:"), 1);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setImage:"), img);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, img, MacDesktopBridge.Sel("release"));
                         iconApplied = true;
                     }
                 }
             }
             if (!iconApplied && imgCls != (nint)0) {
-                nint symSel = MacTrayBackend.MacSel("imageWithSystemSymbolName:accessibilityDescription:");
-                int responds = NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, imgCls, MacTrayBackend.MacSel("respondsToSelector:"), symSel);
+                nint symSel = MacDesktopBridge.Sel("imageWithSystemSymbolName:accessibilityDescription:");
+                int responds = NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, imgCls, MacDesktopBridge.Sel("respondsToSelector:"), symSel);
                 if (responds != 0) {
-                    nint symImg = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, imgCls, symSel, MacTrayBackend.MacNsString("square.grid.2x2"), (nint)0);
+                    nint symImg = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, imgCls, symSel, MacDesktopBridge.NsStr("square.grid.2x2"), (nint)0);
                     if (symImg != (nint)0) {
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, symImg, MacTrayBackend.MacSel("setTemplate:"), 1);
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setImage:"), symImg);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, symImg, MacDesktopBridge.Sel("setTemplate:"), 1);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setImage:"), symImg);
                         iconApplied = true;
                     }
                 }
             }
             if (!iconApplied) {
-                NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setTitle:"), MacTrayBackend.MacNsString("●"));
+                NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setTitle:"), MacDesktopBridge.NsStr("●"));
             }
         }
         return 1;
@@ -232,14 +187,14 @@ internal static class MacTrayBackend {
         }
         MacTrayBackend.PushEvent(-1);
         if (MacTrayBackend.statusItem != (nint)0 && MacTrayBackend.EnsureLoaded()) {
-            nint barCls = MacTrayBackend.MacClass("NSStatusBar");
+            nint barCls = MacDesktopBridge.Cls("NSStatusBar");
             if (barCls != (nint)0) {
-                nint bar = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, barCls, MacTrayBackend.MacSel("systemStatusBar"));
+                nint bar = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, barCls, MacDesktopBridge.Sel("systemStatusBar"));
                 if (bar != (nint)0) {
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, bar, MacTrayBackend.MacSel("removeStatusItem:"), MacTrayBackend.statusItem);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, bar, MacDesktopBridge.Sel("removeStatusItem:"), MacTrayBackend.statusItem);
                 }
             }
-            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, MacTrayBackend.statusItem, MacTrayBackend.MacSel("release"));
+            NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, MacTrayBackend.statusItem, MacDesktopBridge.Sel("release"));
             MacTrayBackend.statusItem = (nint)0;
         }
         return 1;
@@ -247,9 +202,9 @@ internal static class MacTrayBackend {
 
     public static int SetTooltip(string tooltip) {
         if (MacTrayBackend.statusItem == (nint)0 || !MacTrayBackend.EnsureLoaded()) { return 0; }
-        nint btn = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, MacTrayBackend.statusItem, MacTrayBackend.MacSel("button"));
+        nint btn = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, MacTrayBackend.statusItem, MacDesktopBridge.Sel("button"));
         if (btn != (nint)0) {
-            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, btn, MacTrayBackend.MacSel("setToolTip:"), MacTrayBackend.MacNsString(tooltip != null ? tooltip : ""));
+            NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, btn, MacDesktopBridge.Sel("setToolTip:"), MacDesktopBridge.NsStr(tooltip != null ? tooltip : ""));
         }
         return 1;
     }
@@ -257,30 +212,30 @@ internal static class MacTrayBackend {
     public static int SetMenu(string packed) {
         if (MacTrayBackend.statusItem == (nint)0 || !MacTrayBackend.EnsureLoaded()) { return 0; }
         if (packed == null || packed.Length == 0) {
-            NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, MacTrayBackend.statusItem, MacTrayBackend.MacSel("setMenu:"), (nint)0);
+            NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, MacTrayBackend.statusItem, MacDesktopBridge.Sel("setMenu:"), (nint)0);
             return 1;
         }
-        nint menuCls = MacTrayBackend.MacClass("NSMenu");
-        nint itemCls = MacTrayBackend.MacClass("NSMenuItem");
+        nint menuCls = MacDesktopBridge.Cls("NSMenu");
+        nint itemCls = MacDesktopBridge.Cls("NSMenuItem");
         if (menuCls == (nint)0 || itemCls == (nint)0) { return 0; }
 
-        nint allocMenu = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, menuCls, MacTrayBackend.MacSel("alloc"));
-        nint menu = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, allocMenu, MacTrayBackend.MacSel("initWithTitle:"), MacTrayBackend.MacNsString(""));
+        nint allocMenu = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, menuCls, MacDesktopBridge.Sel("alloc"));
+        nint menu = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, allocMenu, MacDesktopBridge.Sel("initWithTitle:"), MacDesktopBridge.NsStr(""));
         if (menu == (nint)0) { return 0; }
-        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, menu, MacTrayBackend.MacSel("setAutoenablesItems:"), 0);
+        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, menu, MacDesktopBridge.Sel("setAutoenablesItems:"), 0);
 
         nint target = MacTrayBackend.EnsureTarget();
-        nint selAdd = MacTrayBackend.MacSel("addItem:");
-        nint selSep = MacTrayBackend.MacSel("separatorItem");
-        nint selAlloc = MacTrayBackend.MacSel("alloc");
-        nint selInitItem = MacTrayBackend.MacSel("initWithTitle:action:keyEquivalent:");
-        nint selMenuAction = MacTrayBackend.MacSel("onMenuItem:");
-        nint selSetTag = MacTrayBackend.MacSel("setTag:");
-        nint selSetTarget = MacTrayBackend.MacSel("setTarget:");
-        nint selSetEnabled = MacTrayBackend.MacSel("setEnabled:");
-        nint selSetState = MacTrayBackend.MacSel("setState:");
-        nint selRelease = MacTrayBackend.MacSel("release");
-        nint emptyStr = MacTrayBackend.MacNsString("");
+        nint selAdd = MacDesktopBridge.Sel("addItem:");
+        nint selSep = MacDesktopBridge.Sel("separatorItem");
+        nint selAlloc = MacDesktopBridge.Sel("alloc");
+        nint selInitItem = MacDesktopBridge.Sel("initWithTitle:action:keyEquivalent:");
+        nint selMenuAction = MacDesktopBridge.Sel("onMenuItem:");
+        nint selSetTag = MacDesktopBridge.Sel("setTag:");
+        nint selSetTarget = MacDesktopBridge.Sel("setTarget:");
+        nint selSetEnabled = MacDesktopBridge.Sel("setEnabled:");
+        nint selSetState = MacDesktopBridge.Sel("setState:");
+        nint selRelease = MacDesktopBridge.Sel("release");
+        nint emptyStr = MacDesktopBridge.NsStr("");
 
         List<string> lines = packed.Split("\n");
         for (int i = 0; i < lines.Count; i = i + 1) {
@@ -294,27 +249,27 @@ internal static class MacTrayBackend {
             int flags = Convert.ToInt(line.Substring(t1 + 1, t2 - t1 - 1));
             string text = line.Substring(t2 + 1, line.Length - t2 - 1);
             if ((flags & 4) != 0) {
-                nint sep = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, itemCls, selSep);
+                nint sep = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, itemCls, selSep);
                 if (sep != (nint)0) {
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, menu, selAdd, sep);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, menu, selAdd, sep);
                 }
             } else {
-                nint allocItem = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, itemCls, selAlloc);
-                nint mi = NativeMemory.InvokeWithCC<nint>("c", MacTrayBackend.fnObjcMsgSend, allocItem, selInitItem, MacTrayBackend.MacNsString(text), selMenuAction, emptyStr);
+                nint allocItem = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, itemCls, selAlloc);
+                nint mi = NativeMemory.InvokeWithCC<nint>("c", MacDesktopBridge.fnObjcMsgSend, allocItem, selInitItem, MacDesktopBridge.NsStr(text), selMenuAction, emptyStr);
                 if (mi != (nint)0) {
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, mi, selSetTag, (long)id);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, mi, selSetTag, (long)id);
                     if (target != (nint)0) {
-                        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, mi, selSetTarget, target);
+                        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, mi, selSetTarget, target);
                     }
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, mi, selSetEnabled, (flags & 1) != 0 ? 0 : 1);
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, mi, selSetState, (flags & 2) != 0 ? 1L : 0L);
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, menu, selAdd, mi);
-                    NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, mi, selRelease);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, mi, selSetEnabled, (flags & 1) != 0 ? 0 : 1);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, mi, selSetState, (flags & 2) != 0 ? 1L : 0L);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, menu, selAdd, mi);
+                    NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, mi, selRelease);
                 }
             }
         }
-        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, MacTrayBackend.statusItem, MacTrayBackend.MacSel("setMenu:"), menu);
-        NativeMemory.InvokeWithCC<int>("c", MacTrayBackend.fnObjcMsgSend, menu, selRelease);
+        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, MacTrayBackend.statusItem, MacDesktopBridge.Sel("setMenu:"), menu);
+        NativeMemory.InvokeWithCC<int>("c", MacDesktopBridge.fnObjcMsgSend, menu, selRelease);
         return 1;
     }
 
