@@ -16,7 +16,7 @@ public class Storage {
         return Storage.WinDrives();
         #elif MACOS
         return Storage.MacDrives();
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         return Storage.LinuxDrives();
         #else
         Storage.ThrowNotSupported();
@@ -29,7 +29,11 @@ public class Storage {
     public static DiskUsage Root() {
         #if WINDOWS
         return Storage.Usage("C:");
-        #elif LINUX || MACOS
+        #elif ANDROID
+        DiskUsage du = Storage.Usage("/data");
+        if (du.totalBytes > 0) { return du; }
+        return Storage.Usage("/");
+        #elif OHOS || (LINUX && !ANDROID) || MACOS
         return Storage.Usage("/");
         #else
         Storage.ThrowNotSupported();
@@ -42,7 +46,7 @@ public class Storage {
         if (path == null || path.Length == 0) { return new DiskUsage(); }
         #if WINDOWS
         return Storage.WinUsage(path);
-        #elif LINUX || MACOS
+        #elif LINUX || ANDROID || OHOS || MACOS
         return Storage.Statvfs(path);
         #else
         Storage.ThrowNotSupported();
@@ -50,7 +54,7 @@ public class Storage {
         #endif
     }
 
-    #if !WINDOWS && !LINUX && !MACOS
+    #if !WINDOWS && !LINUX && !ANDROID && !OHOS && !MACOS
     private static void ThrowNotSupported() {
         throw new PlatformNotSupportedException(
             "Storage and disk query is only supported on Windows, Linux, and macOS.");
@@ -135,7 +139,7 @@ public class Storage {
     }
     #endif
 
-    #if LINUX || MACOS
+    #if LINUX || ANDROID || OHOS || MACOS
     [DllImport("crt", EntryPoint = "statvfs")]
     private static extern int StatvfsCall(nint path, nint stat);
 
@@ -184,7 +188,7 @@ public class Storage {
     }
     #endif
 
-    #if LINUX
+    #if LINUX || ANDROID || OHOS
     // Linux 实现：解析 /proc/mounts，对每个真实文件系统挂载点调 statvfs；
     // /proc/mounts 读不到返回空列表。
     private static List<DiskUsage> LinuxDrives() {
@@ -231,7 +235,8 @@ public class Storage {
             || fstype == "debugfs" || fstype == "tracefs"
             || fstype == "configfs" || fstype == "fusectl"
             || fstype == "binfmt_misc" || fstype == "autofs"
-            || fstype == "hugetlbfs" || fstype == "bpf") {
+            || fstype == "hugetlbfs" || fstype == "bpf"
+            || fstype == "selinuxfs" || fstype == "functionfs" || fstype == "binder") {
             return false;
         }
         return true;

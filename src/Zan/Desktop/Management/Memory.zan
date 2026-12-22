@@ -12,7 +12,7 @@ public class Memory {
     public static MemoryStatus GetStatus() {
         #if WINDOWS
         return Memory.WinStatus();
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         return Memory.LinuxStatus();
         #elif MACOS
         return Memory.MacStatus();
@@ -159,7 +159,7 @@ public class Memory {
     }
     #endif
 
-    #if LINUX
+    #if LINUX || ANDROID || OHOS
     // Linux 实现：解析 /proc/meminfo；/proc/meminfo 读不到时抛
     // 降级处理。totalVirtual/availVirtual 为
     // 物理 + 交换的估算值（Linux 无直接对应）。

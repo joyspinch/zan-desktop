@@ -24,7 +24,7 @@ public class SystemInfo {
             NativeMemory.Free(size);
         }
         return s;
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         return SystemInfo.ProcText("/proc/sys/kernel/hostname").Trim();
         #elif MACOS
         return SystemInfo.SysctlString("kern.hostname");
@@ -49,7 +49,7 @@ public class SystemInfo {
             NativeMemory.Free(size);
         }
         return s;
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         string v = Interop.EnvVar("USER");
         if (v == "") { v = Interop.EnvVar("LOGNAME"); }
         return v;
@@ -68,7 +68,15 @@ public class SystemInfo {
     public static string OsName() {
         #if WINDOWS
         return SystemInfo.WinOsName();
-        #elif LINUX
+        #elif ANDROID
+        string ver = SystemInfo.KeyValFile("/system/build.prop", "ro.build.version.release");
+        if (ver == "") { return "Android"; }
+        return "Android " + ver;
+        #elif OHOS
+        string full = SystemInfo.KeyValFile("/etc/param/ohos_const/ohos.para", "const.ohos.fullname");
+        if (full != "") { return full; }
+        return "OpenHarmony";
+        #elif LINUX && !ANDROID && !OHOS
         string name = SystemInfo.OsRelease("NAME");
         string ver = SystemInfo.OsRelease("VERSION");
         if (name == "") { name = "Linux"; }
@@ -89,7 +97,7 @@ public class SystemInfo {
     public static string KernelVersion() {
         #if WINDOWS
         return SystemInfo.WinKernelVersion();
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         return SystemInfo.ProcText("/proc/sys/kernel/osrelease").Trim();
         #elif MACOS
         // Darwin 内核版本，形如 "23.5.0"。
@@ -104,7 +112,7 @@ public class SystemInfo {
     public static long UptimeSeconds() {
         #if WINDOWS
         return SystemInfo.WinGetTickCount64() / 1000;
-        #elif LINUX
+        #elif LINUX || ANDROID || OHOS
         // /proc/uptime: "<seconds> <idle>"，秒带小数（如 "1234.56"），
         // 截断到小数点再按整数解析。
         string t = SystemInfo.ProcText("/proc/uptime");
@@ -152,7 +160,9 @@ public class SystemInfo {
             NativeMemory.Free(buf);
         }
         return s;
-        #elif LINUX
+        #elif ANDROID || OHOS
+        return "/system";
+        #elif LINUX && !ANDROID && !OHOS
         return "/usr";
         #elif MACOS
         // 与 Linux 口径一致：Unix 系统根。
@@ -181,7 +191,7 @@ public class SystemInfo {
         #endif
     }
 
-    #if !WINDOWS && !LINUX && !MACOS
+    #if !WINDOWS && !LINUX && !ANDROID && !OHOS && !MACOS
     private static void ThrowNotSupported() {
         throw new PlatformNotSupportedException(
             "SystemInfo is only supported on Windows, Linux, and macOS.");
@@ -283,7 +293,28 @@ public class SystemInfo {
     }
     #endif
 
-    #if LINUX
+    #if ANDROID || OHOS
+    private static string KeyValFile(string path, string key) {
+        string txt = SystemInfo.ProcText(path);
+        int i = 0;
+        while (i < txt.Length) {
+            int eol = txt.IndexOf("\n", i);
+            if (eol < 0) { eol = txt.Length; }
+            string line = txt.Substring(i, eol - i).Trim();
+            if (line.StartsWith(key + "=")) {
+                string val = line.Substring(key.Length + 1, line.Length - key.Length - 1).Trim();
+                if (val.Length >= 2 && (val[0] & 255) == 34 && (val[val.Length - 1] & 255) == 34) {
+                    val = val.Substring(1, val.Length - 2);
+                }
+                return val;
+            }
+            i = eol + 1;
+        }
+        return "";
+    }
+    #endif
+
+    #if LINUX && !ANDROID && !OHOS
     // /etc/os-release 中第一个 `key="value"` 条目（已去除引号）。
     private static string OsRelease(string key) {
         string txt = SystemInfo.ProcText("/etc/os-release");
@@ -305,6 +336,9 @@ public class SystemInfo {
         return "";
     }
 
+    #endif
+
+    #if LINUX || ANDROID || OHOS
     // 读取文本文件；读不到（路径不存在、权限不足）返回 ""。
     private static string ProcText(string path) {
         try {
