@@ -107,37 +107,23 @@ public class InputTool {
         "Home", "End", "Prior", "Next", "Up", "Down", "Left", "Right", "Caps_Lock", "Num_Lock", "Scroll_Lock"
     };
 
-    // Windows VK 码 -> macOS 虚拟键码（System Events 的 key code）；
-    // 不认识返回 -1。
+    static readonly int[] s_vkToMac = new int[] {
+        -1, -1, -1, -1, -1, -1, -1, -1, 51, 48, -1, -1, -1, 36, -1, -1,
+        56, 59, 58, -1, 57, -1, -1, -1, -1, -1, -1, 53, -1, -1, -1, -1,
+        49, 116, 121, 119, 115, 123, 126, 124, 125, -1, -1, -1, -1, -1, 117, -1,
+        29, 18, 19, 20, 21, 23, 22, 26, 28, 25, -1, -1, -1, -1, -1, -1,
+        -1, 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31,
+        35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 55, 54, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106,
+        64, 79, 80, 90, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        56, 60, 59, 62, 58, 61
+    };
+
+    // Windows VK 码 -> macOS 虚拟键码（零分配静态表直查）；不认识返回 -1。
     public static int MacKeyCode(int vk) {
-        if (vk >= 0x41 && vk <= 0x5A) {
-            // 字母的键码不连续，直接查表
-            int[] map = InputTool.LetterCodes();
-            return map[vk - 0x41];
-        }
-        if (vk >= 0x30 && vk <= 0x39) {
-            int[] d = InputTool.DigitCodes();
-            return d[vk - 0x30];
-        }
-        if (vk >= 0x70 && vk <= 0x7B) {  // F1..F12
-            int[] f = InputTool.FnCodes();
-            return f[vk - 0x70];
-        }
-        if (vk == 0x0D) { return 36; }  // Return
-        if (vk == 0x09) { return 48; }  // Tab
-        if (vk == 0x20) { return 49; }  // Space
-        if (vk == 0x08) { return 51; }  // Delete（退格）
-        if (vk == 0x1B) { return 53; }  // Escape
-        if (vk == 0x2E) { return 117; }  // Forward delete
-        if (vk == 0x24) { return 115; }  // Home
-        if (vk == 0x23) { return 119; }  // End
-        if (vk == 0x21) { return 116; }  // Page up
-        if (vk == 0x22) { return 121; }  // Page down
-        if (vk == 0x25) { return 123; }
-        if (vk == 0x27) { return 124; }
-        if (vk == 0x28) { return 125; }
-        if (vk == 0x26) { return 126; }
-        return -1;
+        return (vk >= 0 && vk < 166) ? InputTool.s_vkToMac[vk] : -1;
     }
 
     // System Events 的修饰键名；不是修饰键返回 ""。
@@ -147,34 +133,6 @@ public class InputTool {
         if (vk == 0x12) { return "option down"; }
         if (vk == 0x5B) { return "command down"; }
         return "";
-    }
-
-    // A..Z 的 macOS 虚拟键码表（下标 = VK-0x41；字母键码不连续）。
-    private static int[] LetterCodes() {
-        // A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
-        int[] m = new int[26];
-        m[0] = 0;  m[1] = 11; m[2] = 8;  m[3] = 2;  m[4] = 14; m[5] = 3;
-        m[6] = 5;  m[7] = 4;  m[8] = 34; m[9] = 38; m[10] = 40; m[11] = 37;
-        m[12] = 46; m[13] = 45; m[14] = 31; m[15] = 35; m[16] = 12; m[17] = 15;
-        m[18] = 1;  m[19] = 17; m[20] = 32; m[21] = 9;  m[22] = 13; m[23] = 7;
-        m[24] = 16; m[25] = 6;
-        return m;
-    }
-
-    // 0..9 的 macOS 虚拟键码表（下标 = VK-0x30）。
-    private static int[] DigitCodes() {
-        int[] m = new int[10];
-        m[0] = 29; m[1] = 18; m[2] = 19; m[3] = 20; m[4] = 21;
-        m[5] = 23; m[6] = 22; m[7] = 26; m[8] = 28; m[9] = 25;
-        return m;
-    }
-
-    // F1..F12 的 macOS 虚拟键码表（下标 = VK-0x70）。
-    private static int[] FnCodes() {
-        int[] m = new int[12];
-        m[0] = 122; m[1] = 120; m[2] = 99;  m[3] = 118; m[4] = 96; m[5] = 97;
-        m[6] = 98;  m[7] = 100; m[8] = 101; m[9] = 109; m[10] = 103; m[11] = 111;
-        return m;
     }
 
     // ASCII 码点转单字符字符串。
