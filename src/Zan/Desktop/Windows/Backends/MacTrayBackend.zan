@@ -3,8 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Zan.Desktop.Windows;
 
-namespace Zan.Desktop.Windows;
+namespace Zan.Desktop.Windows.Backends;
 
 internal delegate void MacTrayImpFn(nint self, nint cmd, nint sender);
 

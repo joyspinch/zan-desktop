@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // Complete Vorbis I decoder instance (headers + audio packets + overlap-add + granule trim).
 internal class VorbisDecoder {

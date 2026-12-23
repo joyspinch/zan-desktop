@@ -1,8 +1,9 @@
 #if LINUX && !ANDROID && !OHOS
 using System;
 using System.Runtime.InteropServices;
+using Zan.Desktop.Windows;
 
-namespace Zan.Desktop.Windows;
+namespace Zan.Desktop.Windows.Backends;
 
 // Linux 原生系统通知：会话总线上调 org.freedesktop.Notifications.Notify，
 // libdbus-1 运行时动态加载（不链接、零 C 驱动）。签名 (susssasa{sv}i) → u：

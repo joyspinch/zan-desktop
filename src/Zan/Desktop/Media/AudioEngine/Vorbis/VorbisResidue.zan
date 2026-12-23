@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // Vorbis I Residue types 0, 1, and 2 configuration & decoder.
 internal class VorbisResidue {

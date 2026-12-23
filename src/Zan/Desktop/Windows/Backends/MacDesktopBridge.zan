@@ -2,8 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Zan.Desktop.Windows;
 
-namespace Zan.Desktop.Windows;
+namespace Zan.Desktop.Windows.Backends;
 
 // macOS 进程内 AppKit / CoreGraphics 原生桥接（动态加载系统框架，零 osascript 子进程，零 C 驱动依赖）。
 internal static class MacDesktopBridge {

@@ -6,6 +6,7 @@
 // block sizes 64..8192, Vorbis slope windowing, overlap-add, and exact granule trimming.
 
 using System;
+using Zan.Desktop.Media.AudioEngine.Vorbis;
 
 namespace Zan.Desktop.Media.AudioEngine;
 

@@ -3,8 +3,9 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Zan.Desktop.Windows;
 
-namespace Zan.Desktop.Windows;
+namespace Zan.Desktop.Windows.Backends;
 
 internal static class MacNotificationBackend {
     private static bool loaded = false;

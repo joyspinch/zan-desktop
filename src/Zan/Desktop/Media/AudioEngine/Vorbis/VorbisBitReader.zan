@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // LSB-first 64-bit buffered bitstream reader for Vorbis headers and audio packets.
 internal class VorbisBitReader {

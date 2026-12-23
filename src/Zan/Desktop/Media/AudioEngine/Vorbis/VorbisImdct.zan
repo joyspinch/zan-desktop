@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // for power-of-two block sizes N in 64..8192.
 internal class VorbisImdct {

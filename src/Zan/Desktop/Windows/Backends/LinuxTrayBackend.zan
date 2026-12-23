@@ -3,8 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Zan.Desktop.Windows;
 
-namespace Zan.Desktop.Windows;
+namespace Zan.Desktop.Windows.Backends;
 
 internal static class LinuxTrayBackend {
     private static bool active = false;

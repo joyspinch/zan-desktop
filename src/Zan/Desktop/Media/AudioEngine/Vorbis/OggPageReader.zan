@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // RFC 3533 Ogg page reader with CRC-32 validation and multi-page packet reassembly.
 internal class OggPageReader {

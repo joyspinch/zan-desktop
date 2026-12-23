@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 #if MACOS
 using Zan.Desktop.Windows;
+using Zan.Desktop.Windows.Backends;
 #endif
 
 namespace Zan.Desktop.Management;

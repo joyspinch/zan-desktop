@@ -1,6 +1,7 @@
 using System;
+using Zan.Desktop.Media.AudioEngine;
 
-namespace Zan.Desktop.Media.AudioEngine;
+namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
 // Vorbis I Floor 0 (Bark LSP) and Floor 1 (piecewise-linear dB curve) configuration & decoder.
 internal class VorbisFloor {
