@@ -26,29 +26,17 @@ public partial class AudioDevice : IDisposable {
     int runningFlag;
     int workerExited;
 
-    public bool IsOpen {
-        get { return this.isOpen; }
-    }
+    public bool IsOpen { get { return this.isOpen; } }
 
-    public bool IsRunning {
-        get { return Atomic.Load(ref this.runningFlag, MemoryOrder.Acquire) != 0; }
-    }
+    public bool IsRunning { get { return Atomic.Load(ref this.runningFlag, MemoryOrder.Acquire) != 0; } }
 
-    public int SampleRate {
-        get { return this.config.SampleRate; }
-    }
+    public int SampleRate { get { return this.config.SampleRate; } }
 
-    public int Channels {
-        get { return this.config.Channels; }
-    }
+    public int Channels { get { return this.config.Channels; } }
 
-    public int BufferFrames {
-        get { return this.config.BufferFrames; }
-    }
+    public int BufferFrames { get { return this.config.BufferFrames; } }
 
-    public string LastError {
-        get { return this.lastError; }
-    }
+    public string LastError { get { return this.lastError; } }
 
     public string DriverName {
         get {

@@ -47,25 +47,15 @@ public class AudioStream {
     long flacIndexedEndFrame;
     int flacNextByteOffset;
 
-    public int SampleRate {
-        get { return this.sampleRate; }
-    }
+    public int SampleRate { get { return this.sampleRate; } }
 
-    public int Channels {
-        get { return this.channels; }
-    }
+    public int Channels { get { return this.channels; } }
 
-    public long TotalFrames {
-        get { return this.totalFrames; }
-    }
+    public long TotalFrames { get { return this.totalFrames; } }
 
-    public long PositionFrames {
-        get { return this.positionFrames; }
-    }
+    public long PositionFrames { get { return this.positionFrames; } }
 
-    public bool IsEnded {
-        get { return this.isEnded; }
-    }
+    public bool IsEnded { get { return this.isEnded; } }
 
     public bool Loop {
         get { return this.loop; }

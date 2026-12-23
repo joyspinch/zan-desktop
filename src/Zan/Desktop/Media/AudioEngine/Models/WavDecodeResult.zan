@@ -7,9 +7,7 @@ public class WavDecodeResult {
     public AudioClip Clip;
     public string Error;
 
-    public bool Success {
-        get { return this.Clip != null; }
-    }
+    public bool Success { get { return this.Clip != null; } }
 
     public WavDecodeResult(AudioClip clip, string error) {
         this.Clip = clip;

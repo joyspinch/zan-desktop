@@ -11,9 +11,7 @@ public partial class AutomationWindow {
         this.handle = handle;
     }
 
-    public nint Handle {
-        get { return this.handle; }
-    }
+    public nint Handle { get { return this.handle; } }
 
     public static AutomationWindow FromHandle(nint hwnd) {
         if (hwnd == (nint)0) { return null; }

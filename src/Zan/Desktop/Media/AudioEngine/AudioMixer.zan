@@ -56,9 +56,7 @@ public class AudioMixer : IAudioSink {
     bool enableVoiceStealing;
     int spinLock;
 
-    public int OutputSampleRate {
-        get { return this.outputSampleRate; }
-    }
+    public int OutputSampleRate { get { return this.outputSampleRate; } }
 
     public float MasterVolume {
         get {

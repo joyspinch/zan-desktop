@@ -38,13 +38,9 @@ internal class VorbisDecoder {
     bool hasPrevBlock;
     int prevBlockSize;
 
-    public int Channels {
-        get { return this.channels; }
-    }
+    public int Channels { get { return this.channels; } }
 
-    public int SampleRate {
-        get { return this.sampleRate; }
-    }
+    public int SampleRate { get { return this.sampleRate; } }
 
     static float[] BuildHalfWindow(int halfN) {
         float[] w = new float[halfN];

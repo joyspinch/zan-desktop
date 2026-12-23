@@ -30,17 +30,11 @@ public class AudioRingBuffer {
     // Consumer-owned monotonic sample counter.
     long readIndex;
 
-    public int Capacity {
-        get { return this.capacity; }
-    }
+    public int Capacity { get { return this.capacity; } }
 
-    public int Channels {
-        get { return this.channels; }
-    }
+    public int Channels { get { return this.channels; } }
 
-    public int CapacityFrames {
-        get { return this.capacity / this.channels; }
-    }
+    public int CapacityFrames { get { return this.capacity / this.channels; } }
 
     public int AvailableToRead {
         get {
@@ -65,21 +59,13 @@ public class AudioRingBuffer {
         }
     }
 
-    public int AvailableFramesToRead {
-        get { return this.AvailableToRead / this.channels; }
-    }
+    public int AvailableFramesToRead { get { return this.AvailableToRead / this.channels; } }
 
-    public int AvailableFramesToWrite {
-        get { return this.AvailableToWrite / this.channels; }
-    }
+    public int AvailableFramesToWrite { get { return this.AvailableToWrite / this.channels; } }
 
-    public bool IsEmpty {
-        get { return this.AvailableToRead == 0; }
-    }
+    public bool IsEmpty { get { return this.AvailableToRead == 0; } }
 
-    public bool IsFull {
-        get { return this.AvailableToWrite == 0; }
-    }
+    public bool IsFull { get { return this.AvailableToWrite == 0; } }
 
     public AudioRingBuffer(int minCapacitySamples) {
         int cap = AudioRingBuffer.NextPowerOfTwo(minCapacitySamples);

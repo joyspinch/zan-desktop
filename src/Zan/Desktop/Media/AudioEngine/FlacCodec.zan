@@ -16,9 +16,7 @@ internal class FlacBitReader {
     ulong bitBuf;
     int bitCount;
 
-    public int Length {
-        get { return this.length; }
-    }
+    public int Length { get { return this.length; } }
 
     public FlacBitReader(byte[] data, int startOffset) {
         this.data = data;
@@ -207,17 +205,11 @@ internal class FlacStreamDecoder {
     int channelBufferCapacity;
     int[] lpcCoeffs;
 
-    public FlacStreamInfo Info {
-        get { return this.info; }
-    }
+    public FlacStreamInfo Info { get { return this.info; } }
 
-    public int CurrentBytePosition {
-        get { return this.reader.GetAlignedBytePosition(); }
-    }
+    public int CurrentBytePosition { get { return this.reader.GetAlignedBytePosition(); } }
 
-    public bool HasMoreFrames {
-        get { return this.reader.HasMoreBytes(); }
-    }
+    public bool HasMoreFrames { get { return this.reader.HasMoreBytes(); } }
 
     static void EnsureCrcTables() {
         if (FlacStreamDecoder.crc8Table == null) {

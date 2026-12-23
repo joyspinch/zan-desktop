@@ -7,21 +7,13 @@ namespace Zan.Desktop.Media.AudioEngine;
 public struct VoiceHandle {
     public long Value;
 
-    public static VoiceHandle Invalid {
-        get { return new VoiceHandle(0L); }
-    }
+    public static VoiceHandle Invalid { get { return new VoiceHandle(0L); } }
 
-    public bool IsValid {
-        get { return this.Value > 0L; }
-    }
+    public bool IsValid { get { return this.Value > 0L; } }
 
-    public int SlotIndex {
-        get { return (int)(this.Value & 0xFFFFL) - 1; }
-    }
+    public int SlotIndex { get { return (int)(this.Value & 0xFFFFL) - 1; } }
 
-    public int Generation {
-        get { return (int)(this.Value >> 16); }
-    }
+    public int Generation { get { return (int)(this.Value >> 16); } }
 
     public VoiceHandle(long value) {
         this.Value = value;

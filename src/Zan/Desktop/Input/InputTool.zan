@@ -82,24 +82,6 @@ public class InputTool {
         return Process.CaptureSafe(exe, args).exitCode == 0;
     }
 
-    // 把 AppleScript 写进临时文件后执行——脚本正文不进命令行。
-    public static bool Osa(string script) {
-        if (script == null) { return false; }
-        string tmp = Path.GetTempPath() + "zan_input_"
-            + Convert.ToString(ProcessHost.Pid()) + "_"
-            + Guid.New() + ".applescript";
-        int exitCode = -1;
-        try {
-            File.WriteAllText(tmp, script);
-            List<string> args = new List<string>();
-            args.Add(tmp);
-            ProcessResult rc = Process.CaptureSafe("osascript", args);
-            exitCode = rc.exitCode;
-        } finally {
-            if (File.Exists(tmp)) { File.Delete(tmp); }
-        }
-        return exitCode == 0;
-    }
 
     // Windows VK 码 -> X11 keysym 名（xdotool/ydotool 的 key 名）。
     // 不认识的码返回 ""，调用方据此明确报错而不是发一个错的键。
@@ -111,30 +93,19 @@ public class InputTool {
         if (vk >= 0x70 && vk <= 0x87) {  // F1..F24
             return "F" + Convert.ToString(vk - 0x6F);
         }
-        if (vk == 0x11) { return "ctrl"; }
-        if (vk == 0x10) { return "shift"; }
-        if (vk == 0x12) { return "alt"; }
-        if (vk == 0x5B) { return "super"; }
-        if (vk == 0x0D) { return "Return"; }
-        if (vk == 0x1B) { return "Escape"; }
-        if (vk == 0x09) { return "Tab"; }
-        if (vk == 0x08) { return "BackSpace"; }
-        if (vk == 0x20) { return "space"; }
-        if (vk == 0x2E) { return "Delete"; }
-        if (vk == 0x2D) { return "Insert"; }
-        if (vk == 0x24) { return "Home"; }
-        if (vk == 0x23) { return "End"; }
-        if (vk == 0x21) { return "Prior"; }
-        if (vk == 0x22) { return "Next"; }
-        if (vk == 0x26) { return "Up"; }
-        if (vk == 0x28) { return "Down"; }
-        if (vk == 0x25) { return "Left"; }
-        if (vk == 0x27) { return "Right"; }
-        if (vk == 0x14) { return "Caps_Lock"; }
-        if (vk == 0x90) { return "Num_Lock"; }
-        if (vk == 0x91) { return "Scroll_Lock"; }
+        for (int i = 0; i < InputTool.s_ksVks.Length; i = i + 1) {
+            if (InputTool.s_ksVks[i] == vk) { return InputTool.s_ksNames[i]; }
+        }
         return "";
     }
+    static readonly int[] s_ksVks = new int[] {
+        0x11, 0x10, 0x12, 0x5B, 0x0D, 0x1B, 0x09, 0x08, 0x20, 0x2E, 0x2D,
+        0x24, 0x23, 0x21, 0x22, 0x26, 0x28, 0x25, 0x27, 0x14, 0x90, 0x91
+    };
+    static readonly string[] s_ksNames = new string[] {
+        "ctrl", "shift", "alt", "super", "Return", "Escape", "Tab", "BackSpace", "space", "Delete", "Insert",
+        "Home", "End", "Prior", "Next", "Up", "Down", "Left", "Right", "Caps_Lock", "Num_Lock", "Scroll_Lock"
+    };
 
     // Windows VK 码 -> macOS 虚拟键码（System Events 的 key code）；
     // 不认识返回 -1。

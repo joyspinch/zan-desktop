@@ -14,25 +14,15 @@ public class AudioClip {
     int frameCount;
     float[] samples;
 
-    public int SampleRate {
-        get { return this.sampleRate; }
-    }
+    public int SampleRate { get { return this.sampleRate; } }
 
-    public int Channels {
-        get { return this.channels; }
-    }
+    public int Channels { get { return this.channels; } }
 
-    public int FrameCount {
-        get { return this.frameCount; }
-    }
+    public int FrameCount { get { return this.frameCount; } }
 
-    public float[] Samples {
-        get { return this.samples; }
-    }
+    public float[] Samples { get { return this.samples; } }
 
-    public long TotalSampleCount {
-        get { return (long)this.frameCount * (long)this.channels; }
-    }
+    public long TotalSampleCount { get { return (long)this.frameCount * (long)this.channels; } }
 
     public double DurationSeconds {
         get {

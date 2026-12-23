@@ -11,9 +11,7 @@ internal class VorbisBitReader {
     int bitCount;
     bool eop;
 
-    public bool Eop {
-        get { return this.eop; }
-    }
+    public bool Eop { get { return this.eop; } }
 
     public int RemainingBits {
         get {

@@ -241,64 +241,36 @@ public class Keyboard {
         while (!Keyboard.IsDown(vk)) { Thread.Sleep(1); }
     }
 
-    // 键名转 VK 码。
+    static readonly string[] s_vkDisplay = new string[] {
+        "Ctrl", "Shift", "Alt", "Win", "Enter", "Esc", "Tab", "Backspace", "Space",
+        "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right"
+    };
+    static readonly string[] s_vkUpper = new string[] {
+        "CTRL", "SHIFT", "ALT", "WIN", "ENTER", "ESC", "TAB", "BACKSPACE", "SPACE",
+        "DELETE", "INSERT", "HOME", "END", "PAGEUP", "PAGEDOWN", "UP", "DOWN", "LEFT", "RIGHT",
+        "CAPSLOCK", "NUMLOCK", "SCROLLLOCK", "CONTROL", "META", "RETURN", "ESCAPE", "BS", "DEL", "INS", "PGUP", "PGDN"
+    };
+    static readonly int[] s_vkCodes = new int[] {
+        0x11, 0x10, 0x12, 0x5B, 0x0D, 0x1B, 0x09, 0x08, 0x20,
+        0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x26, 0x28, 0x25, 0x27,
+        0x14, 0x90, 0x91, 0x11, 0x5B, 0x0D, 0x1B, 0x08, 0x2E, 0x2D, 0x21, 0x22
+    };
     public static int VK(string name) {
         if (name == null || name.Length == 0) { return 0; }
         string n = name.ToUpper();
-        if (n == "CTRL" || n == "CONTROL") { return 0x11; }
-        if (n == "SHIFT") { return 0x10; }
-        if (n == "ALT") { return 0x12; }
-        if (n == "WIN" || n == "META") { return 0x5B; }
-        if (n == "ENTER" || n == "RETURN") { return 0x0D; }
-        if (n == "ESC" || n == "ESCAPE") { return 0x1B; }
-        if (n == "TAB") { return 0x09; }
-        if (n == "BACKSPACE" || n == "BS") { return 0x08; }
-        if (n == "SPACE") { return 0x20; }
-        if (n == "DELETE" || n == "DEL") { return 0x2E; }
-        if (n == "INSERT" || n == "INS") { return 0x2D; }
-        if (n == "HOME") { return 0x24; }
-        if (n == "END") { return 0x23; }
-        if (n == "PAGEUP" || n == "PGUP") { return 0x21; }
-        if (n == "PAGEDOWN" || n == "PGDN") { return 0x22; }
-        if (n == "UP") { return 0x26; }
-        if (n == "DOWN") { return 0x28; }
-        if (n == "LEFT") { return 0x25; }
-        if (n == "RIGHT") { return 0x27; }
-        if (n == "CAPSLOCK") { return 0x14; }
-        if (n == "NUMLOCK") { return 0x90; }
-        if (n == "SCROLLLOCK") { return 0x91; }
+        for (int i = 0; i < Keyboard.s_vkUpper.Length; i = i + 1) {
+            if (Keyboard.s_vkUpper[i] == n) { return Keyboard.s_vkCodes[i]; }
+        }
         if (n.Length >= 2 && (n[0] & 255) == 70) {
             int num = Keyboard.ParseInt(n.Substring(1, n.Length - 1));
             if (num >= 1 && num <= 24) { return 0x6F + num; }
         }
-        if (n.Length == 1) {
-            int c = Keyboard.CharVK(n);
-            if (c != 0) { return c; }
-        }
-        return 0;
+        return n.Length == 1 ? Keyboard.CharVK(n) : 0;
     }
-
-    // VK 码转显示名称。
     public static string VKName(int vk) {
-        if (vk == 0x11) { return "Ctrl"; }
-        if (vk == 0x10) { return "Shift"; }
-        if (vk == 0x12) { return "Alt"; }
-        if (vk == 0x5B) { return "Win"; }
-        if (vk == 0x0D) { return "Enter"; }
-        if (vk == 0x1B) { return "Esc"; }
-        if (vk == 0x09) { return "Tab"; }
-        if (vk == 0x08) { return "Backspace"; }
-        if (vk == 0x20) { return "Space"; }
-        if (vk == 0x2E) { return "Delete"; }
-        if (vk == 0x2D) { return "Insert"; }
-        if (vk == 0x24) { return "Home"; }
-        if (vk == 0x23) { return "End"; }
-        if (vk == 0x21) { return "PageUp"; }
-        if (vk == 0x22) { return "PageDown"; }
-        if (vk == 0x26) { return "Up"; }
-        if (vk == 0x28) { return "Down"; }
-        if (vk == 0x25) { return "Left"; }
-        if (vk == 0x27) { return "Right"; }
+        for (int i = 0; i < 19; i = i + 1) {
+            if (Keyboard.s_vkCodes[i] == vk) { return Keyboard.s_vkDisplay[i]; }
+        }
         if (vk >= 0x41 && vk <= 0x5A) { return Keyboard.Letter(vk - 0x41); }
         if (vk >= 0x30 && vk <= 0x39) { return Keyboard.Digit(vk - 0x30); }
         if (vk >= 0x70 && vk <= 0x87) { return "F" + Convert.ToString(vk - 0x6F); }

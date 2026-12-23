@@ -49,8 +49,6 @@ public class Background {
     private static long WM_LBUTTONDOWN() { return 0x201; }
     // WM_LBUTTONUP(0x202)。
     private static long WM_LBUTTONUP() { return 0x202; }
-    // WM_LBUTTONDBLCLK(0x203)。
-    private static long WM_LBUTTONDBLCLK() { return 0x203; }
     // WM_RBUTTONDOWN(0x204)。
     private static long WM_RBUTTONDOWN() { return 0x204; }
     // WM_RBUTTONUP(0x205)。
