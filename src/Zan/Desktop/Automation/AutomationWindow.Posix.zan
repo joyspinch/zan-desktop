@@ -1,7 +1,6 @@
 #if !WINDOWS
 using System;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.IO;
 using Zan.Desktop.Input;
 using Zan.Desktop.Windows;
@@ -108,10 +107,10 @@ public partial class AutomationWindow {
         #if MACOS
         return 3; // MacOs CoreGraphics / AppKit
         #elif LINUX && !ANDROID && !OHOS
-        if (ProcessHost.Env("DISPLAY").Length > 0 && InputTool.Have("xdotool")) {
+        if ((Environment.GetEnvironmentVariable("DISPLAY") ?? "").Length > 0 && InputTool.Have("xdotool")) {
             return 1;
         }
-        if (ProcessHost.Env("WAYLAND_DISPLAY").Length > 0 && ProcessHost.Env("DISPLAY").Length == 0) {
+        if ((Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "").Length > 0 && (Environment.GetEnvironmentVariable("DISPLAY") ?? "").Length == 0) {
             throw new PlatformNotSupportedException(
                 "Wayland compositor isolates window surfaces by security policy; window automation requires X11/XWayland with xdotool.");
         }

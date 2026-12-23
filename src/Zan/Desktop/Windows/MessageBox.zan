@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.IO;
 
 namespace Zan.Desktop.Windows;
@@ -172,7 +171,7 @@ public class MessageBox {
     // 退出码非 0（用户取消/选否）返回 false。
     private static bool RunOsa(string script) {
         string tmp = Path.GetTempPath() + "zan_msg_osa_"
-            + Convert.ToString(ProcessHost.Pid()) + "_"
+            + Convert.ToString(Environment.ProcessId) + "_"
             + Guid.New() + ".applescript";
         int exitCode = -1;
         try {

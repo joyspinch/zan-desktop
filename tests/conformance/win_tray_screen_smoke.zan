@@ -21,7 +21,7 @@ class Prog {
         int c = Screen.GetPixel(0, 0);
         Check((c & 0xFF000000) == 0xFF000000);
         string path = Path.GetTempPath() + "zan_scr_" +
-                      Convert.ToString(ProcessList.SelfPid()) + ".bmp";
+                      Convert.ToString(Environment.ProcessId) + ".bmp";
         Check(Screen.CaptureToBmp(path, 0, 0, 8, 8));
         if (File.Exists(path)) {
             byte[] hdr = new byte[30];

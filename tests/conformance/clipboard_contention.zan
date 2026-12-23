@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.Threading;
 using Zan.Desktop.Windows.Clipboard;
 
@@ -99,7 +98,7 @@ class Prog {
             return;
         }
         // 子进程正占着剪贴板：靠退避重试必须能拿到。
-        string unique = "zan-clip-contention-" + Convert.ToString(ProcessList.SelfPid());
+        string unique = "zan-clip-contention-" + Convert.ToString(Environment.ProcessId);
         if (!Clipboard.SetText(unique)) { bad = bad + 1; }
         if (Clipboard.GetText() != unique) { bad = bad + 1; }
         // 收尾：等子进程放开、还原原内容、清 marker。

@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.IO;
 using Zan.Desktop.Management;
 
@@ -208,7 +207,7 @@ public class Screen {
     // 非截图工具进程间互不干扰的临时 BMP 路径（含 GUID，防止多线程碰撞与符号链接劫持）。
     private static string TempBmp() {
         return Path.GetTempPath() + "zan_shot_"
-            + Convert.ToString(ProcessHost.Pid()) + "_"
+            + Convert.ToString(Environment.ProcessId) + "_"
             + Guid.New() + ".bmp";
     }
 
@@ -248,7 +247,7 @@ public class Screen {
         int rc = Process.CaptureSafe("screencapture", scArgs).exitCode;
         return rc == 0 && File.Exists(path);
         #elif LINUX && !ANDROID && !OHOS
-        bool wayland = ProcessHost.Env("WAYLAND_DISPLAY").Length > 0;
+        bool wayland = (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "").Length > 0;
         if (wayland && Screen.Have("grim")) {
             // grim 只写 PNG/PPM，先出 PPM 再自己转 BMP
             string ppm = path + ".ppm";

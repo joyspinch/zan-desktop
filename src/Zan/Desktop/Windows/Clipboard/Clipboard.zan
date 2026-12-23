@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 #if !WINDOWS && !MACOS && !IOS && !WASM32
-using Zan.Diagnostics;
 #endif
 using System.IO;
 using System.Text;
@@ -145,7 +144,7 @@ public class Clipboard {
         if (Clipboard.HaveCommand("pbcopy")) { return Clipboard.ToolPasteboard(); }
         return Clipboard.ToolNone();
         #else
-        if (ProcessHost.Env("WAYLAND_DISPLAY").Length > 0
+        if ((Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "").Length > 0
             && Clipboard.HaveCommand("wl-copy")) {
             return Clipboard.ToolWayland();
         }
@@ -166,7 +165,7 @@ public class Clipboard {
     // 临时文件路径：包含 PID 与 GUID 降低碰撞风险；敏感内容仍须安全创建文件。
     private static string TempFile(string tag) {
         return Path.GetTempPath() + "zan_clip_" + tag + "_"
-            + Convert.ToString(ProcessHost.Pid()) + "_"
+            + Convert.ToString(Environment.ProcessId) + "_"
             + Guid.New() + ".tmp";
     }
 

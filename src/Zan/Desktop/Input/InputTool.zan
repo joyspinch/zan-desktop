@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.IO;
 using System.Text;
 
@@ -41,7 +40,7 @@ public class InputTool {
         return InputTool.MacOs();
         #else
         // 纯 Wayland 下 DISPLAY 为空；有 XWayland 时 xdotool 仍能驱动 X 客户端
-        if (ProcessHost.Env("DISPLAY").Length > 0 && InputTool.Have("xdotool")) {
+        if ((Environment.GetEnvironmentVariable("DISPLAY") ?? "").Length > 0 && InputTool.Have("xdotool")) {
             return InputTool.Xdotool();
         }
         return InputTool.None();

@@ -21,7 +21,7 @@ class Prog {
         Check(TaskScheduler.Get("ZanNoSuchTask_42") == null);
         Check(!TaskScheduler.Exists("ZanNoSuchTask_42"));
 
-        string name = "ZanConf_" + Convert.ToString(ProcessList.SelfPid());
+        string name = "ZanConf_" + Convert.ToString(Environment.ProcessId);
         Check(TaskScheduler.Create(name, "cmd.exe /c echo zan", "ONCE", "23:59"));
         Check(TaskScheduler.Exists(name));
         TaskInfo created = TaskScheduler.Get(name);

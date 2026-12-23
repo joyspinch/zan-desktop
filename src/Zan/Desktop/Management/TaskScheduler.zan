@@ -1,7 +1,5 @@
 using System;
-using Zan.Formats.Csv;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.Text;
 
 namespace Zan.Desktop.Management;
@@ -352,7 +350,7 @@ public class TaskScheduler {
         string tmp = "";
         for (int attempt = 0; attempt < 8; attempt = attempt + 1) {
             string cand = Path.GetTempPath() + "zan_crontab_"
-                + Convert.ToString(ProcessHost.Pid()) + "_"
+                + Convert.ToString(Environment.ProcessId) + "_"
                 + TaskScheduler.RandomToken() + ".tmp";
             if (File.Exists(cand)) { continue; }
             tmp = cand;
@@ -497,7 +495,45 @@ public class TaskScheduler {
     // 包含逗号；成对引号（""）表示字面引号。委托给 System.Data 的
     // RFC4180 实现（Zan.DataFrame 包），null 返回空列表。
     private static List<string> ParseCsv(string line) {
-        return Csv.ParseRow(line);
+        List<string> cols = new List<string>();
+        if (line == null || line.Length == 0) { return cols; }
+        int n = line.Length;
+        if ((line[n - 1] & 255) == 13) { n = n - 1; }
+        int i = 0;
+        while (true) {
+            if (i < n && (line[i] & 255) == 34) {
+                i = i + 1;
+                int segStart = i;
+                StringBuilder sb = null;
+                while (i < n) {
+                    if ((line[i] & 255) == 34) {
+                        if (i + 1 < n && (line[i + 1] & 255) == 34) {
+                            if (sb == null) { sb = new StringBuilder(); }
+                            if (i > segStart) { sb.Append(line.Substring(segStart, i - segStart)); }
+                            sb.Append("\"");
+                            i = i + 2;
+                            segStart = i;
+                            continue;
+                        }
+                        break;
+                    }
+                    i = i + 1;
+                }
+                string val = sb == null ? line.Substring(segStart, i - segStart)
+                    : (i > segStart ? sb.Append(line.Substring(segStart, i - segStart)).ToString() : sb.ToString());
+                cols.Add(val);
+                if (i < n && (line[i] & 255) == 34) { i = i + 1; }
+                while (i < n && (line[i] & 255) != 44) { i = i + 1; }
+            } else {
+                int start = i;
+                while (i < n && (line[i] & 255) != 44) { i = i + 1; }
+                cols.Add(line.Substring(start, i - start));
+            }
+            if (i >= n) { break; }
+            i = i + 1;
+            if (i == n) { cols.Add(""); break; }
+        }
+        return cols;
     }
     #endif
 }

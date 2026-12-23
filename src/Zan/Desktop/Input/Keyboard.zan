@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Zan.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -364,7 +363,7 @@ public class Keyboard {
 
     private static string WriteTemp(string text) {
         string tmp = Path.GetTempPath() + "zan_type_"
-            + Convert.ToString(ProcessHost.Pid()) + "_"
+            + Convert.ToString(Environment.ProcessId) + "_"
             + Guid.New() + ".txt";
         File.WriteAllText(tmp, text);
         return tmp;

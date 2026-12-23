@@ -1,13 +1,12 @@
 using System;
 using Zan.Desktop.Management;
-using Zan.Diagnostics;
 
 namespace Conf;
 
 class Prog {
     static void Main() {
         int bad = 0;
-        string keyPath = "Software\\ZanTest_" + Convert.ToString(ProcessList.SelfPid());
+        string keyPath = "Software\\ZanTest_" + Convert.ToString(Environment.ProcessId);
         nint key = Registry.CreateKey(Registry.Hkcu(), keyPath);
         if (key == 0) { bad = bad + 1; }
         else {
