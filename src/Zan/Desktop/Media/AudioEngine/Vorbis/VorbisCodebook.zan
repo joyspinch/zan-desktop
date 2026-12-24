@@ -95,10 +95,12 @@ internal class VorbisCodebook {
         if (needed <= this.treeLeft.Length) {
             return;
         }
-        int newCap = this.treeLeft.Length * 2;
-        while (newCap < needed) {
-            newCap = newCap * 2;
+        long newCapL = this.treeLeft.Length > 0 ? (long)this.treeLeft.Length * 2L : 16L;
+        while (newCapL < (long)needed) {
+            newCapL = newCapL * 2L;
         }
+        if (newCapL > 2147483647L) { newCapL = (long)needed; }
+        int newCap = (int)newCapL;
         int[] nl = new int[newCap];
         int[] nr = new int[newCap];
         int[] nv = new int[newCap];
