@@ -592,8 +592,8 @@ public class Hotkey {
                     int hitId = (int)ml[2];
                     HotkeyCallback cb = null;
                     lock (Hotkey.slotMapLock) {
-                        if (Hotkey.slotCallbacks != null && Hotkey.slotCallbacks.ContainsKey(hitId)) {
-                            cb = Hotkey.slotCallbacks[hitId];
+                        if (Hotkey.slotCallbacks != null) {
+                            Hotkey.slotCallbacks.TryGetValue(hitId, out cb);
                         }
                     }
                     if (cb != null) { cb(); }
@@ -627,8 +627,8 @@ public class Hotkey {
                 if (ev > 0) {
                     HotkeyCallback cb = null;
                     lock (Hotkey.slotMapLock) {
-                        if (Hotkey.slotCallbacks != null && Hotkey.slotCallbacks.ContainsKey(ev)) {
-                            cb = Hotkey.slotCallbacks[ev];
+                        if (Hotkey.slotCallbacks != null) {
+                            Hotkey.slotCallbacks.TryGetValue(ev, out cb);
                         }
                     }
                     if (cb != null) { cb(); }
