@@ -110,13 +110,12 @@ public class TaskScheduler {
         return TaskScheduler.Get(name) != null;
     }
 
-    // ---- 输入白名单（名字/触发器/时间最终都会拼进 cmd.exe /c 命令行
-    // ---- （Windows）或 crontab 标记行（POSIX），先验后拼，绝不自由放行）
+    // ---- 输入白名单（名字/触发器/时间在 Windows 上直传 schtasks.exe 参数数组，
+    // ---- 在 POSIX 上写入 crontab 标记行，先验后用，绝不自由放行）
 
     // 任务名白名单：字母/数字/空格/._- 与 \（schtasks 的
-    // 文件夹式 "Folder\Task" 名）。名字会进 cmd.exe /c 命令行
-    // （Windows）和 crontab 标记行（POSIX，名字里换行即注入任意
-    // cron 条目），引号与一切 shell 元字符都在白名单外。
+    // 文件夹式 "Folder\Task" 名）。在 POSIX 上会进入 crontab 标记行
+    // （名字里换行即注入任意 cron 条目），引号与一切控制/元字符都在白名单外。
     // 非 ASCII 名字一律拒绝——执行通道按代码页转发，保不了的
     // 字面量不进命令行。非法返回 false。
     public static bool ValidName(string name) {
