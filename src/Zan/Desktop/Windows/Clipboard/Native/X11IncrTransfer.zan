@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+namespace Zan.Desktop.Windows.Clipboard.Native;
+
+// INCR 发送中的一路传输（请求方窗口 + property），由 PropertyNotify(Deleted) 推进。
+public class X11IncrTransfer {
+    public long Requestor;
+    public long Property;
+    public long Type;
+    public byte[] Data;
+    public int Offset;
+    public int Chunk;
+    public bool Done;
+    public long StartedMs;   // 最近一次活动（开始或续写一块）的时刻；陈旧判定从这里算
+
+    public X11IncrTransfer(long requestor, long property, long type, byte[] data, int chunk, long startedMs) {
+        this.Requestor = requestor;
+        this.Property = property;
+        this.Type = type;
+        this.Data = data != null ? data : new byte[0];
+        this.Offset = 0;
+        this.Chunk = chunk;
+        this.Done = false;
+        this.StartedMs = startedMs;
+    }
+
+    // 续写一块即刷新活动时刻：大数据慢速接收方不会因“从开始算”的超时被中途丢弃。
+    public void Touch(long nowMs) { this.StartedMs = nowMs; }
+
+    public bool IsStale(long nowMs, long staleMs) { return nowMs - this.StartedMs > staleMs; }
+
+    // 取下一块的起点与长度并推进；长度 0 即结束块，之后 Done = true。
+    public int TakeNext(out int start) {
+        start = this.Offset;
+        int n = X11Selection.NextChunkLength(this.Data.Length, this.Offset, this.Chunk);
+        this.Offset = this.Offset + n;
+        if (n == 0) { this.Done = true; }
+        return n;
+    }
+}
