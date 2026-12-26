@@ -62,7 +62,7 @@ public static class WindowPerchTracker {
             NativeMemory.Free(rectBuf);
         }
         #elif MACOS
-        int[] w = MacDesktopBridge.FrontmostWindow(Environment.ProcessId);
+        int[]? w = MacDesktopBridge.FrontmostWindow(Environment.ProcessId);
         if (w != null) {
             nint winId = (nint)w[0];
             if (selfHwnd != 0 && winId == selfHwnd) { return empty; }

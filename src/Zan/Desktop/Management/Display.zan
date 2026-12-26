@@ -18,7 +18,7 @@ public class Display {
         #if WINDOWS
         return Display.WinGetSystemMetrics(0);
         #else
-        DisplayInfo d = Display.Primary();
+        DisplayInfo? d = Display.Primary();
         if (d == null) { return 0; }
         return d.width;
         #endif
@@ -29,7 +29,7 @@ public class Display {
         #if WINDOWS
         return Display.WinGetSystemMetrics(1);
         #else
-        DisplayInfo d = Display.Primary();
+        DisplayInfo? d = Display.Primary();
         if (d == null) { return 0; }
         return d.height;
         #endif
@@ -40,7 +40,7 @@ public class Display {
         #if WINDOWS
         return Display.WinMode(0xFFFFFFFF /*ENUM_CURRENT_SETTINGS*/, 184);
         #else
-        DisplayInfo d = Display.Primary();
+        DisplayInfo? d = Display.Primary();
         if (d == null) { return 0; }
         return d.refreshHz;
         #endif
@@ -63,7 +63,7 @@ public class Display {
         }
         return 0;
         #elif MACOS
-        DisplayInfo d = Display.Primary();
+        DisplayInfo? d = Display.Primary();
         if (d == null) { return 0; }
         return d.bitsPerPixel;
         #else
@@ -73,7 +73,7 @@ public class Display {
     }
 
     // 主显示器；拿不到拓扑时为 null。
-    public static DisplayInfo Primary() {
+    public static DisplayInfo? Primary() {
         List<DisplayInfo> all = Display.Monitors();
         for (int i = 0; i < all.Count; i = i + 1) {
             if (all[i].primary) { return all[i]; }
@@ -141,7 +141,7 @@ public class Display {
         xrArgs.Add("--current");
         ProcessResult r = Process.CaptureSafe("xrandr", xrArgs);
         if (!r.Ok() || r.lines == null) { return; }
-        DisplayInfo cur = null;
+        DisplayInfo? cur = null;
         for (int i = 0; i < r.lines.Count; i = i + 1) {
             string line = r.lines[i];
             if (line.StartsWith(" ") || line.StartsWith("\t")) {
@@ -175,16 +175,17 @@ public class Display {
         List<string> wlrArgs = new List<string>();
         ProcessResult r = Process.CaptureSafe("wlr-randr", wlrArgs);
         if (!r.Ok() || r.lines == null) { return; }
-        DisplayInfo cur = null;
+        DisplayInfo? cur = null;
         for (int i = 0; i < r.lines.Count; i = i + 1) {
             string line = r.lines[i];
             if (!(line.StartsWith(" ") || line.StartsWith("\t"))) {
                 int sp = line.IndexOf(" ");
-                cur = new DisplayInfo();
-                cur.index = list.Count;
-                cur.name = sp > 0 ? line.Substring(0, sp) : line.Trim();
-                cur.primary = list.Count == 0;
-                list.Add(cur);
+                DisplayInfo item = new DisplayInfo();
+                item.index = list.Count;
+                item.name = sp > 0 ? line.Substring(0, sp) : line.Trim();
+                item.primary = list.Count == 0;
+                list.Add(item);
+                cur = item;
                 continue;
             }
             if (cur == null) { continue; }

@@ -73,7 +73,7 @@ public class TaskScheduler {
     }
 
     // 按名称获取单个任务；不存在时返回 null。
-    public static TaskInfo Get(string name) {
+    public static TaskInfo? Get(string name) {
         #if WINDOWS
         if (!TaskScheduler.ValidName(name)) { return null; }
         List<string> qargs = new List<string>();
@@ -277,7 +277,7 @@ public class TaskScheduler {
         return TaskScheduler.SchtasksOk(args);
         #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name)) { return false; }
-        TaskInfo t = TaskScheduler.Get(name);
+        TaskInfo? t = TaskScheduler.Get(name);
         if (t == null || t.command == "") { return false; }
         // cron 本身没有“立即运行”接口，直接异步安全启动它的命令行。
         List<string> shArgs = new List<string>();
@@ -301,7 +301,7 @@ public class TaskScheduler {
         return TaskScheduler.SchtasksOk(args);
         #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (!TaskScheduler.ValidName(name)) { return false; }
-        TaskInfo t = TaskScheduler.Get(name);
+        TaskInfo? t = TaskScheduler.Get(name);
         if (t == null || t.command == "") { return false; }
         // pkill 的退出码：0 杀死了进程，1 没有匹配的进程（已经停了）。
         List<string> pkArgs = new List<string>();

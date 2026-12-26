@@ -109,14 +109,14 @@ public class Screen {
     // （GDI GetPixel 在 DWM 合成桌面上不可靠）。
     public static int GetPixel(int x, int y) {
         #if WINDOWS
-        byte[] px = Screen.CapturePixels(x, y, 1, 1);
+        byte[]? px = Screen.CapturePixels(x, y, 1, 1);
         if (px == null || px.Length < 4) { return -1; }
         int b = px[0] & 255;
         int g = px[1] & 255;
         int r = px[2] & 255;
         return 0xFF000000 | (r << 16) | (g << 8) | b;
         #else
-        byte[] px = Screen.CapturePixels(x, y, 1, 1);
+        byte[]? px = Screen.CapturePixels(x, y, 1, 1);
         if (px == null || px.Length < 4) { return -1; }
         int b = px[0] & 255;
         int g = px[1] & 255;
@@ -127,7 +127,7 @@ public class Screen {
 
     // 将屏幕矩形捕获为 BGRA 像素（自上而下，
     // stride = 宽度 * 4）。捕获失败返回 null。
-    public static byte[] CapturePixels(int x, int y, int w, int h) {
+    public static byte[]? CapturePixels(int x, int y, int w, int h) {
         #if WINDOWS
         if (w <= 0 || h <= 0) { return null; }
         nint screenDc = Screen.WinGetDC(0);
@@ -144,7 +144,7 @@ public class Screen {
             return null;
         }
         nint oldBmp = Screen.WinSelectObject(memDc, bmp);
-        byte[] px = null;
+        byte[]? px = null;
         try {
             int ok = Screen.WinBitBlt(memDc, 0, 0, w, h, screenDc, x, y,
                                       0x00CC0020 /* SRCCOPY */);
@@ -159,7 +159,7 @@ public class Screen {
         #elif MACOS || (LINUX && !ANDROID && !OHOS)
         if (w <= 0 || h <= 0) { return null; }
         string tmp = Screen.TempBmp();
-        byte[] px = null;
+        byte[]? px = null;
         try {
             if (Screen.ShotToBmp(tmp, x, y, w, h)) {
                 px = Screen.ReadBmpPixels(tmp, w, h);
@@ -193,7 +193,7 @@ public class Screen {
     public static bool CaptureToBmp(string path, int x, int y, int w, int h) {
         if (path == null || path.Length == 0) { return false; }
         #if WINDOWS
-        byte[] px = Screen.CapturePixels(x, y, w, h);
+        byte[]? px = Screen.CapturePixels(x, y, w, h);
         if (px == null) { return false; }
         return Screen.WriteBmp(path, px, w, h);
         #elif MACOS || (LINUX && !ANDROID && !OHOS)
@@ -295,7 +295,7 @@ public class Screen {
 
     // P6 PPM -> 24 位 BMP（grim 不会写 BMP）。
     private static bool PpmToBmp(string ppm, string bmpPath) {
-        byte[] data = null;
+        byte[]? data = null;
         try {
             if (!File.Exists(ppm)) { return false; }
             long sz = File.GetSize64(ppm);
@@ -349,8 +349,8 @@ public class Screen {
     // 读回 BMP 的像素为自上而下的 BGRA。24/32 位无压缩
     // （BI_RGB）的 BMP 才支持——截图工具写出的正是这种。
     // w/h 传 0 表示按文件里的尺寸；尺寸不符时返回 null。
-    private static byte[] ReadBmpPixels(string path, int w, int h) {
-        byte[] f = null;
+    private static byte[]? ReadBmpPixels(string path, int w, int h) {
+        byte[]? f = null;
         try {
             if (!File.Exists(path)) { return null; }
             long sz = File.GetSize64(path);
@@ -426,13 +426,13 @@ public class Screen {
 
     #if WINDOWS
     // 用 GetDIBits 将选中的位图读入自上而下的 BGRA 字节数组。
-    private static byte[] ReadBitmap(nint dc, nint bmp, int w, int h) {
+    private static byte[]? ReadBitmap(nint dc, nint bmp, int w, int h) {
         long total = (long)w * (long)h * 4L;
         if (w <= 0 || h <= 0 || total <= 0L || total > 0x7FFFFFFFL) { return null; }
         nint bmi = NativeMemory.Alloc(40);
         int size = (int)total;
         nint bits = NativeMemory.Alloc(size);
-        byte[] px = null;
+        byte[]? px = null;
         try {
             NativeMemory.Fill(bmi, 0, 40);
             new Span<int>(bmi, 10)[0] = 40;            // biSize

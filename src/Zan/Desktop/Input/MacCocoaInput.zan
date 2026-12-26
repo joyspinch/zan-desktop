@@ -81,7 +81,7 @@ internal static class MacCocoaInput {
     }
 
     public static bool GetMousePos(out int x, out int y) {
-        int[] loc = MacDesktopBridge.MouseLocation();
+        int[]? loc = MacDesktopBridge.MouseLocation();
         if (loc != null && loc.Length >= 2) {
             x = loc[0];
             y = loc[1];

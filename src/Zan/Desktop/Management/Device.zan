@@ -146,7 +146,7 @@ public class Device {
         args.Add("0");
         ProcessResult r = Process.CaptureSafe("/usr/sbin/ioreg", args);
         if (r.exitCode != 0 || r.lines == null) { return; }
-        DeviceInfo cur = null;
+        DeviceInfo? cur = null;
         for (int i = 0; i < r.lines.Count; i = i + 1) {
             string line = r.lines[i];
             int nodePos = line.IndexOf("+-o ");
@@ -174,16 +174,17 @@ public class Device {
                         }
                     }
                 }
-                cur = new DeviceInfo();
-                cur.instanceId = regId != "" ? (clsName + "/" + regId) : (category + "/" + nodeName);
-                cur.classGuid = "";
-                cur.className = category;
-                cur.friendlyName = nodeName;
-                cur.description = clsName;
-                cur.manufacturer = "";
-                cur.hardwareIds = new List<string>();
-                cur.hardwareIds.Add("IOKIT\\" + clsName);
-                list.Add(cur);
+                DeviceInfo item = new DeviceInfo();
+                item.instanceId = regId != "" ? (clsName + "/" + regId) : (category + "/" + nodeName);
+                item.classGuid = "";
+                item.className = category;
+                item.friendlyName = nodeName;
+                item.description = clsName;
+                item.manufacturer = "";
+                item.hardwareIds = new List<string>();
+                item.hardwareIds.Add("IOKIT\\" + clsName);
+                list.Add(item);
+                cur = item;
                 continue;
             }
             if (cur == null) { continue; }
