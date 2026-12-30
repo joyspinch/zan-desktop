@@ -1,5 +1,5 @@
 keysym=a,z,9,F5,ctrl,Return,[]
-mackey=0,1,29,122,36,-1
+mackey=0,1,29,122,36,59
 macmod=control down|command down|[]
 vk=CtrlF5PageDown0
 dlgcodes=1267
