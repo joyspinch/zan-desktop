@@ -55,7 +55,7 @@ public class GlobalCursorTracker {
             NativeMemory.Free(buf);
         }
         #elif MACOS
-        int[] xy = MacDesktopBridge.MouseLocation();
+        int[]? xy = MacDesktopBridge.MouseLocation();
         if (xy != null) {
             return new CursorPoint(xy[0], xy[1]);
         }

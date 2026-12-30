@@ -82,7 +82,7 @@ public static class ForegroundFullscreenDetector {
             NativeMemory.Free(mi);
         }
         #elif MACOS
-        int[] w = MacDesktopBridge.FrontmostWindow(0);
+        int[]? w = MacDesktopBridge.FrontmostWindow(0);
         return w != null && w[5] > 0 && w[6] > 0 && w[3] >= w[5] && w[4] >= w[6];
         #elif LINUX && !ANDROID && !OHOS
         List<string> a1 = new List<string>();
