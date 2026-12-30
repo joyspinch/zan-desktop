@@ -1,7 +1,6 @@
 #if MACOS
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 namespace Zan.Desktop.Windows.Clipboard.Native;
 
@@ -24,7 +23,7 @@ public static class MacPasteboard {
     public const string UtiText = "public.utf8-plain-text";
     public const string UtiFileUrl = "public.file-url";
 
-    private static nint GlobalNsString(nint lib, string symbol, string fallback) {
+    private static nint GlobalNsString(nint lib, string symbol, string? fallback) {
         nint v = lib != (nint)0 ? Interop.Symbol(lib, symbol) : (nint)0;
         nint s = v != (nint)0 ? Marshal.ReadIntPtr(v, 0) : (nint)0;
         if (s == (nint)0 && fallback != null) {

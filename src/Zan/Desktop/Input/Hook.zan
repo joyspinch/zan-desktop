@@ -55,8 +55,8 @@ public class Hook {
     #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
     // 事件驱动状态握手锁（静态 .rodata 字符串避免 --check-leaks 常驻堆对象）与惰性等待队列。
     static object stateLock = new object();
-    static List<Semaphore> syncWaiters;
-    static List<Gate> asyncWaiters;
+    static List<Semaphore>? syncWaiters;
+    static List<Gate>? asyncWaiters;
 
     private static bool IsStateReadyLocked(int kind) {
         #if WINDOWS
@@ -70,17 +70,17 @@ public class Hook {
 
     private static void NotifyStateLocked() {
         if (Hook.syncWaiters != null) {
-            for (int i = 0; i < Hook.syncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < Hook.syncWaiters!.Count; i = i + 1) {
                 Hook.syncWaiters[i].Release();
             }
-            Hook.syncWaiters.Clear();
+            Hook.syncWaiters!.Clear();
             Hook.syncWaiters = null;
         }
         if (Hook.asyncWaiters != null) {
-            for (int i = 0; i < Hook.asyncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < Hook.asyncWaiters!.Count; i = i + 1) {
                 Hook.asyncWaiters[i].Signal();
             }
-            Hook.asyncWaiters.Clear();
+            Hook.asyncWaiters!.Clear();
             Hook.asyncWaiters = null;
         }
     }
@@ -88,14 +88,14 @@ public class Hook {
     private static void WaitStateSync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Semaphore waiter = null;
+            Semaphore? waiter = null;
             lock (Hook.stateLock) {
                 if (Hook.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Semaphore(0, 1);
                 if (Hook.syncWaiters == null) { Hook.syncWaiters = new List<Semaphore>(); }
-                Hook.syncWaiters.Add(waiter);
+                Hook.syncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -106,13 +106,13 @@ public class Hook {
             } finally {
                 lock (Hook.stateLock) {
                     if (Hook.syncWaiters != null) {
-                        for (int i = Hook.syncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = Hook.syncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (Hook.syncWaiters[i] == waiter) {
-                                Hook.syncWaiters.RemoveAt(i);
+                                Hook.syncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (Hook.syncWaiters.Count == 0) { Hook.syncWaiters = null; }
+                        if (Hook.syncWaiters!.Count == 0) { Hook.syncWaiters = null; }
                     }
                 }
                 waiter.Dispose();
@@ -123,14 +123,14 @@ public class Hook {
     private static async Task WaitStateAsync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Gate waiter = null;
+            Gate? waiter = null;
             lock (Hook.stateLock) {
                 if (Hook.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Gate();
                 if (Hook.asyncWaiters == null) { Hook.asyncWaiters = new List<Gate>(); }
-                Hook.asyncWaiters.Add(waiter);
+                Hook.asyncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -141,13 +141,13 @@ public class Hook {
             } finally {
                 lock (Hook.stateLock) {
                     if (Hook.asyncWaiters != null) {
-                        for (int i = Hook.asyncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = Hook.asyncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (Hook.asyncWaiters[i] == waiter) {
-                                Hook.asyncWaiters.RemoveAt(i);
+                                Hook.asyncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (Hook.asyncWaiters.Count == 0) { Hook.asyncWaiters = null; }
+                        if (Hook.asyncWaiters!.Count == 0) { Hook.asyncWaiters = null; }
                     }
                 }
                 waiter.Close();
@@ -177,11 +177,11 @@ public class Hook {
 
     static int posixLive = 0;
     static int posixPumpStop = 0;
-    static KeyboardHookCallback posixKeyboardCb;
-    static MouseHookCallback posixMouseCb;
+    static KeyboardHookCallback? posixKeyboardCb;
+    static MouseHookCallback? posixMouseCb;
     static int posixKind = 0;
 
-    private static bool PosixInstall(int kind, KeyboardHookCallback kcb, MouseHookCallback mcb) {
+    private static bool PosixInstall(int kind, KeyboardHookCallback? kcb, MouseHookCallback? mcb) {
         if (Hook.posixLive != 0) { return false; }
         Hook.posixKeyboardCb = kcb;
         Hook.posixMouseCb = mcb;
@@ -211,10 +211,10 @@ public class Hook {
                 int p5 = sp[4];
                 if (p1 == -1) { break; }
                 if (Hook.posixKind == 13) {
-                    KeyboardHookCallback kcb = Hook.posixKeyboardCb;
+                    KeyboardHookCallback? kcb = Hook.posixKeyboardCb;
                     if (kcb != null) { kcb(p1, p2, p3, p4 != 0, p5 != 0); }
                 } else if (Hook.posixKind == 14) {
-                    MouseHookCallback mcb = Hook.posixMouseCb;
+                    MouseHookCallback? mcb = Hook.posixMouseCb;
                     if (mcb != null) { mcb(p1, p2, p3, p4, p5 != 0); }
                 }
             }

@@ -19,7 +19,7 @@ public partial class AudioDevice {
     nint fnAqFreeBuffer;
     nint fnAqDispose;
     nint audioQueueHandle;
-    nint[] aqBufferPtrs;
+    nint[]? aqBufferPtrs;
     int aqBufferBytes;
 
     [UnmanagedCallersOnly]
@@ -27,7 +27,7 @@ public partial class AudioDevice {
         if (bufPtr == (nint)0) {
             return;
         }
-        AudioDevice dev = AudioDevice.CallbackDevice(userData);
+        AudioDevice? dev = AudioDevice.CallbackDevice(userData);
         if (dev == null) {
             return;
         }
@@ -166,7 +166,7 @@ public partial class AudioDevice {
 
     bool StartApple() {
         Atomic.Store(ref this.runningFlag, 1, MemoryOrder.Release);
-        for (int i = 0; i < this.aqBufferPtrs.Length; i++) {
+        for (int i = 0; i < this.aqBufferPtrs!.Length; i++) {
             this.FillAndEnqueueAppleBuffer(this.audioQueueHandle, this.aqBufferPtrs[i]);
         }
         int status = NativeMemory.InvokeWithCC<int>("c", this.fnAqStart, this.audioQueueHandle, (nint)0);
@@ -188,7 +188,7 @@ public partial class AudioDevice {
     void CloseApple() {
         if (this.audioQueueHandle != (nint)0) {
             if (this.aqBufferPtrs != null && this.fnAqFreeBuffer != (nint)0) {
-                for (int i = 0; i < this.aqBufferPtrs.Length; i++) {
+                for (int i = 0; i < this.aqBufferPtrs!.Length; i++) {
                     if (this.aqBufferPtrs[i] != (nint)0) {
                         NativeMemory.InvokeWithCC<int>("c", this.fnAqFreeBuffer, this.audioQueueHandle, this.aqBufferPtrs[i]);
                         this.aqBufferPtrs[i] = (nint)0;

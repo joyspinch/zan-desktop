@@ -832,7 +832,7 @@ public static class FlacCodec {
         float[] frameBuf = new float[info.MaxBlockSize * channels];
 
         while (decoder.HasMoreFrames) {
-            FlacFrameHeader hdr = null;
+            FlacFrameHeader hdr;
             int decodedFrames = decoder.DecodeNextFrame(ref frameBuf, out hdr);
             if (decodedFrames <= 0) {
                 break;

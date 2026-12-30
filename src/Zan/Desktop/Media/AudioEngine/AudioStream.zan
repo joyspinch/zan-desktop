@@ -26,23 +26,23 @@ public class AudioStream {
     bool isEnded;
 
     // PCM / AudioClip backing.
-    float[] pcmSamples;
+    float[] pcmSamples = new float[0];
 
     // Streaming WAV backing.
-    byte[] rawBytes;
+    byte[] rawBytes = new byte[0];
     int wavDataOffset;
     int wavFormatTag;
     int wavBitsPerSample;
     int wavFrameBytes;
 
     // Streaming FLAC backing with lazy frame byte-offset index.
-    FlacStreamDecoder flacDecoder;
-    float[] flacFrameCache;
+    FlacStreamDecoder? flacDecoder;
+    float[] flacFrameCache = new float[0];
     long flacCacheStartFrame;
     int flacCacheFrameCount;
-    int[] flacFrameByteOffsets;
-    long[] flacFrameStartFrames;
-    int[] flacFrameBlockSizes;
+    int[] flacFrameByteOffsets = new int[0];
+    long[] flacFrameStartFrames = new long[0];
+    int[] flacFrameBlockSizes = new int[0];
     int flacIndexedCount;
     long flacIndexedEndFrame;
     int flacNextByteOffset;
@@ -331,7 +331,7 @@ public class AudioStream {
             this.totalFrames = this.flacIndexedEndFrame;
             this.flacCacheStartFrame = -1L;
             this.flacCacheFrameCount = 0;
-            this.flacDecoder.ResetToFirstFrame();
+            this.flacDecoder!.ResetToFirstFrame();
         }
         this.isEnded = this.totalFrames <= 0L;
     }
@@ -360,18 +360,18 @@ public class AudioStream {
     }
 
     bool DecodeAndIndexNextFlacFrame() {
-        if (!this.flacDecoder.HasMoreFrames) {
+        if (!this.flacDecoder!.HasMoreFrames) {
             return false;
         }
-        int frameStartByte = this.flacDecoder.CurrentBytePosition;
+        int frameStartByte = this.flacDecoder!.CurrentBytePosition;
         long frameStartSample = this.flacIndexedEndFrame;
-        FlacFrameHeader hdr = null;
-        int decoded = this.flacDecoder.DecodeNextFrame(ref this.flacFrameCache, out hdr);
+        FlacFrameHeader hdr;
+        int decoded = this.flacDecoder!.DecodeNextFrame(ref this.flacFrameCache, out hdr);
         if (decoded <= 0) {
             return false;
         }
         this.RecordFlacFrameIndex(frameStartByte, frameStartSample, decoded);
-        this.flacNextByteOffset = this.flacDecoder.CurrentBytePosition;
+        this.flacNextByteOffset = this.flacDecoder!.CurrentBytePosition;
         this.flacCacheStartFrame = frameStartSample;
         this.flacCacheFrameCount = decoded;
         return true;
@@ -403,9 +403,9 @@ public class AudioStream {
                 }
             }
             if (found >= 0) {
-                this.flacDecoder.SeekToByte(this.flacFrameByteOffsets[found]);
-                FlacFrameHeader hdr = null;
-                int decoded = this.flacDecoder.DecodeNextFrame(ref this.flacFrameCache, out hdr);
+                this.flacDecoder!.SeekToByte(this.flacFrameByteOffsets[found]);
+                FlacFrameHeader hdr;
+                int decoded = this.flacDecoder!.DecodeNextFrame(ref this.flacFrameCache, out hdr);
                 if (decoded <= 0) {
                     this.flacCacheFrameCount = 0;
                     return false;
@@ -417,7 +417,7 @@ public class AudioStream {
         }
 
         // Advance forward from the frontier of indexed frames.
-        this.flacDecoder.SeekToByte(this.flacNextByteOffset);
+        this.flacDecoder!.SeekToByte(this.flacNextByteOffset);
         while (this.DecodeAndIndexNextFlacFrame()) {
             if (targetFrame >= this.flacCacheStartFrame
                 && targetFrame < this.flacCacheStartFrame + (long)this.flacCacheFrameCount) {

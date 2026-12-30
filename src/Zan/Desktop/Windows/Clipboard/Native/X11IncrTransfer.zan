@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
 namespace Zan.Desktop.Windows.Clipboard.Native;
 
 // INCR 发送中的一路传输（请求方窗口 + property），由 PropertyNotify(Deleted) 推进。

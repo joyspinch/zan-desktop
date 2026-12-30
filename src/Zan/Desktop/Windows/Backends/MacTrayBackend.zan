@@ -1,9 +1,7 @@
 #if MACOS
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Threading;
-using Zan.Desktop.Windows;
 
 namespace Zan.Desktop.Windows.Backends;
 
@@ -275,7 +273,7 @@ internal static class MacTrayBackend {
     }
 
     public static int NextEvent(int timeoutMs) {
-        Semaphore s = null;
+        Semaphore? s = null;
         lock (MacTrayBackend.trayLock) {
             if (MacTrayBackend.queue != null && MacTrayBackend.queue.Count() > 0) {
                 return MacTrayBackend.queue.Dequeue();

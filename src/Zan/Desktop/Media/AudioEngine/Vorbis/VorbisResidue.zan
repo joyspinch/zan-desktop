@@ -1,5 +1,4 @@
 using System;
-using Zan.Desktop.Media.AudioEngine;
 
 namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
@@ -11,8 +10,8 @@ internal class VorbisResidue {
     public int PartitionSize;
     public int Classifications;
     public int Classbook;
-    public int[] Cascade;
-    public int[] Books; // [Classifications * 8], -1 = unused
+    public int[] Cascade = new int[0];
+    public int[] Books = new int[0]; // [Classifications * 8], -1 = unused
 
     public static VorbisResidue Parse(VorbisBitReader reader, int codebookCount) {
         VorbisResidue r = new VorbisResidue();

@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Threading;
 #if LINUX && !ANDROID && !OHOS
 using Zan.Drawing.Imaging;

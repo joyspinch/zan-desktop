@@ -31,13 +31,13 @@ public class Hotkey {
     static int registered;
     static int wantExit;
     static int threadFailed;
-    static HotkeyCallback callback;
+    static HotkeyCallback? callback;
 
     // 多热键槽位管理（独立于单槽位 API，支持同时注册多个全局快捷键）。
     // 使用静态 .rodata 字符串作为监控锁，避免进程级堆对象在 --check-leaks 下常驻。
     static object slotOpLock = new object();
     static object slotMapLock = new object();
-    static Dict<int, HotkeyCallback> slotCallbacks;
+    static Dict<int, HotkeyCallback>? slotCallbacks;
     static int nextSlotId = 0x5B00;
     static int slotPumpRunning;
     static int slotPumpWantExit;
@@ -48,8 +48,8 @@ public class Hotkey {
     static int slotPendingOk;
     // 事件驱动状态握手锁与惰性等待队列（静态 .rodata 锁避免常驻堆对象）。
     static object stateLock = new object();
-    static List<Semaphore> syncWaiters;
-    static List<Gate> asyncWaiters;
+    static List<Semaphore>? syncWaiters;
+    static List<Gate>? asyncWaiters;
 
     private static bool IsStateReadyLocked(int kind) {
         if (kind == 1) { return Hotkey.registered != 0 || Hotkey.threadFailed != 0; }
@@ -62,17 +62,17 @@ public class Hotkey {
 
     private static void NotifyStateLocked() {
         if (Hotkey.syncWaiters != null) {
-            for (int i = 0; i < Hotkey.syncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < Hotkey.syncWaiters!.Count; i = i + 1) {
                 Hotkey.syncWaiters[i].Release();
             }
-            Hotkey.syncWaiters.Clear();
+            Hotkey.syncWaiters!.Clear();
             Hotkey.syncWaiters = null;
         }
         if (Hotkey.asyncWaiters != null) {
-            for (int i = 0; i < Hotkey.asyncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < Hotkey.asyncWaiters!.Count; i = i + 1) {
                 Hotkey.asyncWaiters[i].Signal();
             }
-            Hotkey.asyncWaiters.Clear();
+            Hotkey.asyncWaiters!.Clear();
             Hotkey.asyncWaiters = null;
         }
     }
@@ -80,14 +80,14 @@ public class Hotkey {
     private static void WaitStateSync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Semaphore waiter = null;
+            Semaphore? waiter = null;
             lock (Hotkey.stateLock) {
                 if (Hotkey.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Semaphore(0, 1);
                 if (Hotkey.syncWaiters == null) { Hotkey.syncWaiters = new List<Semaphore>(); }
-                Hotkey.syncWaiters.Add(waiter);
+                Hotkey.syncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -98,13 +98,13 @@ public class Hotkey {
             } finally {
                 lock (Hotkey.stateLock) {
                     if (Hotkey.syncWaiters != null) {
-                        for (int i = Hotkey.syncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = Hotkey.syncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (Hotkey.syncWaiters[i] == waiter) {
-                                Hotkey.syncWaiters.RemoveAt(i);
+                                Hotkey.syncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (Hotkey.syncWaiters.Count == 0) { Hotkey.syncWaiters = null; }
+                        if (Hotkey.syncWaiters!.Count == 0) { Hotkey.syncWaiters = null; }
                     }
                 }
                 waiter.Dispose();
@@ -115,14 +115,14 @@ public class Hotkey {
     private static async Task WaitStateAsync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Gate waiter = null;
+            Gate? waiter = null;
             lock (Hotkey.stateLock) {
                 if (Hotkey.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Gate();
                 if (Hotkey.asyncWaiters == null) { Hotkey.asyncWaiters = new List<Gate>(); }
-                Hotkey.asyncWaiters.Add(waiter);
+                Hotkey.asyncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -133,13 +133,13 @@ public class Hotkey {
             } finally {
                 lock (Hotkey.stateLock) {
                     if (Hotkey.asyncWaiters != null) {
-                        for (int i = Hotkey.asyncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = Hotkey.asyncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (Hotkey.asyncWaiters[i] == waiter) {
-                                Hotkey.asyncWaiters.RemoveAt(i);
+                                Hotkey.asyncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (Hotkey.asyncWaiters.Count == 0) { Hotkey.asyncWaiters = null; }
+                        if (Hotkey.asyncWaiters!.Count == 0) { Hotkey.asyncWaiters = null; }
                     }
                 }
                 waiter.Close();
@@ -353,7 +353,7 @@ public class Hotkey {
             while (Hotkey.wantExit == 0) {
                 int ev = Hotkey.NativeNextEvent(100);
                 if (ev == id) {
-                    HotkeyCallback cb = Hotkey.callback;
+                    HotkeyCallback? cb = Hotkey.callback;
                     if (cb != null) { cb(); }
                 } else if (ev < 0) {
                     break;
@@ -370,7 +370,7 @@ public class Hotkey {
     #endif
 
     // 解析 "Ctrl+Shift+A" 形式组合键，返回 [vk, mods]；格式非法返回 null。
-    private static int[] ParseComboInternal(string combo) {
+    private static int[]? ParseComboInternal(string combo) {
         if (combo == null || combo == "") { return null; }
         int mods = 0;
         string rest = combo;
@@ -396,7 +396,7 @@ public class Hotkey {
 
     // 注册一个独立热键槽位（支持同时注册多个全局快捷键）。成功返回 >0 的槽位 ID，失败返回 0。
     public static int RegisterSlot(string combo, HotkeyCallback cb) {
-        int[] parsed = Hotkey.ParseComboInternal(combo);
+        int[]? parsed = Hotkey.ParseComboInternal(combo);
         if (parsed == null) { return 0; }
         return Hotkey.RegisterSlot(parsed[0], parsed[1], cb);
     }
@@ -496,15 +496,15 @@ public class Hotkey {
         lock (Hotkey.slotOpLock) {
             bool exists = false;
             lock (Hotkey.slotMapLock) {
-                exists = Hotkey.slotCallbacks != null && Hotkey.slotCallbacks.ContainsKey(id);
+                exists = Hotkey.slotCallbacks != null && Hotkey.slotCallbacks!.ContainsKey(id);
             }
             if (!exists) { return false; }
             Hotkey.NativeUnregister(id);
             int remaining = 0;
             lock (Hotkey.slotMapLock) {
                 if (Hotkey.slotCallbacks != null) {
-                    Hotkey.slotCallbacks.Remove(id);
-                    remaining = Hotkey.slotCallbacks.Count;
+                    Hotkey.slotCallbacks!.Remove(id);
+                    remaining = Hotkey.slotCallbacks!.Count;
                     if (remaining == 0) { Hotkey.slotCallbacks = null; }
                 }
             }
@@ -537,7 +537,7 @@ public class Hotkey {
     public static int SlotCount() {
         #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
         lock (Hotkey.slotMapLock) {
-            return Hotkey.slotCallbacks != null ? Hotkey.slotCallbacks.Count : 0;
+            return Hotkey.slotCallbacks != null ? Hotkey.slotCallbacks!.Count : 0;
         }
         #else
         return 0;
@@ -625,10 +625,11 @@ public class Hotkey {
             while (Hotkey.slotPumpWantExit == 0) {
                 int ev = Hotkey.NativeNextEvent(100);
                 if (ev > 0) {
-                    HotkeyCallback cb = null;
+                    HotkeyCallback? cb = null;
                     lock (Hotkey.slotMapLock) {
                         if (Hotkey.slotCallbacks != null) {
-                            Hotkey.slotCallbacks.TryGetValue(ev, out cb);
+                            HotkeyCallback cbTmp;
+                            if (Hotkey.slotCallbacks!.TryGetValue(ev, out cbTmp)) { cb = cbTmp; }
                         }
                     }
                     if (cb != null) { cb(); }

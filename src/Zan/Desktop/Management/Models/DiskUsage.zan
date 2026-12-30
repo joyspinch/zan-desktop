@@ -1,4 +1,3 @@
-using System;
 
 namespace Zan.Desktop.Management;
 
@@ -7,7 +6,7 @@ namespace Zan.Desktop.Management;
 // 字节。
 public class DiskUsage {
     // 盘符（"C:"）（Windows）或挂载点（"/"）（Linux）。
-    public string name;
+    public string name = "";
     // 文件系统总容量（字节）；查询失败时为 0。
     public long totalBytes;
     // 全部空闲字节（含 root 保留块）。

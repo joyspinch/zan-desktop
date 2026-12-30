@@ -1,5 +1,3 @@
-using System;
-using System.Diagnostics;
 using Zan.Desktop.Management;
 using Zan.Desktop.Windows.Backends;
 
@@ -59,7 +57,7 @@ public static class DesktopDock {
             NativeMemory.Free(rectBuf);
         }
         #elif MACOS
-        WorkAreaRect macArea = DesktopDock.MacPrimaryWorkArea();
+        WorkAreaRect? macArea = DesktopDock.MacPrimaryWorkArea();
         if (macArea != null) { return macArea; }
         #elif LINUX && !ANDROID && !OHOS
         WorkAreaRect x11Area = DesktopDock.LinuxPrimaryWorkArea();
@@ -133,7 +131,7 @@ public static class DesktopDock {
         return DesktopDock.GetPrimaryWorkArea();
         #else
         List<MonitorWorkArea> mons = DesktopDock.GetMonitors();
-        MonitorWorkArea nearest = null;
+        MonitorWorkArea? nearest = null;
         long bestDist = 9223372036854775807L;
         for (int i = 0; i < mons.Count; i = i + 1) {
             MonitorWorkArea m = mons[i];
@@ -160,7 +158,7 @@ public static class DesktopDock {
     }
 
     #if MACOS
-    private static WorkAreaRect MacPrimaryWorkArea() {
+    private static WorkAreaRect? MacPrimaryWorkArea() {
         int[]? r = MacDesktopBridge.PrimaryWorkArea();
         if (r != null && r[2] > r[0] && r[3] > r[1]) {
             return new WorkAreaRect(r[0], r[1], r[2], r[3]);

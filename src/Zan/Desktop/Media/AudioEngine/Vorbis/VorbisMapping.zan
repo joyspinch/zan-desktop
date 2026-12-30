@@ -1,5 +1,4 @@
 using System;
-using Zan.Desktop.Media.AudioEngine;
 
 namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
@@ -7,11 +6,11 @@ namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 internal class VorbisMapping {
     public int Submaps;
     public int CouplingSteps;
-    public int[] Magnitude;
-    public int[] Angle;
-    public int[] Mux;
-    public int[] SubmapFloor;
-    public int[] SubmapResidue;
+    public int[] Magnitude = new int[0];
+    public int[] Angle = new int[0];
+    public int[] Mux = new int[0];
+    public int[] SubmapFloor = new int[0];
+    public int[] SubmapResidue = new int[0];
 
     public static VorbisMapping Parse(VorbisBitReader reader, int channels, int floorCount, int residueCount) {
         int mappingType = (int)reader.ReadBitsStrict(16);

@@ -49,7 +49,7 @@ public partial class AudioDevice {
     }
 
     // 回调线程调用：userData 为“槽号 + 1”，越界或空槽返回 null。
-    static AudioDevice CallbackDevice(nint userData) {
+    static AudioDevice? CallbackDevice(nint userData) {
         int slotIdx = (int)userData - 1;
         if (slotIdx < 0 || slotIdx >= AudioDevice.MaxCallbackSlots) {
             return null;

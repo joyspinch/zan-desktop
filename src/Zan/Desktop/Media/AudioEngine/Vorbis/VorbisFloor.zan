@@ -1,5 +1,4 @@
 using System;
-using Zan.Desktop.Media.AudioEngine;
 
 namespace Zan.Desktop.Media.AudioEngine.Vorbis;
 
@@ -16,22 +15,22 @@ internal class VorbisFloor {
     public int AmplitudeBits;
     public int AmplitudeOffset;
     public int NumberOfBooks;
-    public int[] BookList;
+    public int[] BookList = new int[0];
 
     // Floor 1 fields.
     public int Partitions;
-    public int[] PartitionClassList;
-    public int[] ClassDimensions;
-    public int[] ClassSubclasses;
-    public int[] ClassMasterbooks;
-    public int[][] SubclassBooks;
+    public int[] PartitionClassList = new int[0];
+    public int[] ClassDimensions = new int[0];
+    public int[] ClassSubclasses = new int[0];
+    public int[] ClassMasterbooks = new int[0];
+    public int[][]? SubclassBooks;
     public int Multiplier;
     public int RangeBits;
     public int Values;
-    public int[] XList;
-    public int[] LowNeighbor;
-    public int[] HighNeighbor;
-    public int[] SortedOrder;
+    public int[] XList = new int[0];
+    public int[] LowNeighbor = new int[0];
+    public int[] HighNeighbor = new int[0];
+    public int[] SortedOrder = new int[0];
 
     static void EnsureDbTable() {
         if (VorbisFloor.floor1FromDb != null) {

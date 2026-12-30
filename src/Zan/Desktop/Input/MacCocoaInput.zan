@@ -1,10 +1,8 @@
 #if MACOS
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using Zan.Desktop.Windows;
 using Zan.Desktop.Windows.Backends;
 
 namespace Zan.Desktop.Input;
@@ -334,7 +332,7 @@ internal static class MacCocoaInput {
     }
 
     public static int NextHotkeyEvent(int timeoutMs) {
-        Semaphore sem = null;
+        Semaphore? sem = null;
         lock (MacCocoaInput.hotkeyLock) {
             if (MacCocoaInput.hotkeyQueue != null && MacCocoaInput.hotkeyQueue.Count() > 0) {
                 return MacCocoaInput.hotkeyQueue.Dequeue();
@@ -411,7 +409,7 @@ internal static class MacCocoaInput {
     }
 
     public static int HookNextEvent(int timeoutMs, nint p1, nint p2, nint p3, nint p4, nint p5) {
-        Semaphore sem = null;
+        Semaphore? sem = null;
         lock (MacCocoaInput.hookLock) {
             if (MacCocoaInput.PopHookLocked(p1, p2, p3, p4, p5)) { return 1; }
             sem = MacCocoaInput.hookSem;

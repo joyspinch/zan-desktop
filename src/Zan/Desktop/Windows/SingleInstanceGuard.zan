@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
-using Zan.Desktop.Input;
-using Zan.Desktop.Management;
 
 namespace Zan.Desktop.Windows;
 
@@ -45,7 +42,7 @@ public class SingleInstanceGuard : IDisposable {
     }
 
     #if LINUX || MACOS || IOS
-    private static string SafeLockFileName(string appId) {
+    private static string? SafeLockFileName(string appId) {
         StringBuilder sb = new StringBuilder();
         int limit = appId.Length < 96 ? appId.Length : 96;
         bool mutated = appId.Length > 96;
@@ -79,7 +76,7 @@ public class SingleInstanceGuard : IDisposable {
     #endif
 
     // 尝试获取应用单实例锁；成功返回持锁对象（退出前 Dispose 释放），已被其他实例持有返回 null。
-    public static SingleInstanceGuard TryAcquire(string appId) {
+    public static SingleInstanceGuard? TryAcquire(string appId) {
         if (appId == null || appId == "") { return null; }
         string fullKey = "Local\\ZanSingleInstance_" + appId;
         #if WINDOWS
