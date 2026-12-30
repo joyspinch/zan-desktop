@@ -100,7 +100,7 @@ public class TrayIcon {
     private static extern int WinShellNotifyIcon(int msg, nint data);
 
     // Add 注册的用户点击回调。
-    static TrayIconCallback userCb;
+    static TrayIconCallback? userCb;
     // 托盘线程的隐藏消息窗口；0 表示未运行。
     static nint trayHwnd;
     // 托盘线程 id（Remove 用它投递 WM_QUIT）。
@@ -128,9 +128,9 @@ public class TrayIcon {
     static TrayWndProcFn wndProc;
     // 右键菜单模型。菜单在每次弹出时从这份列表重建，
     // 因此调用方可以随时改完后重新 SetMenu（例如切换勾选）。
-    static List<TrayMenuItem> menuItems;
+    static List<TrayMenuItem>? menuItems;
     // 菜单选中回调。
-    static TrayMenuCallback menuCb;
+    static TrayMenuCallback? menuCb;
     #elif LINUX && !ANDROID && !OHOS
     private static int NativeStartPixels(nint bitmap, string iconPath, string tooltip) {
         return LinuxTrayBackend.StartPixels(bitmap, iconPath, tooltip);
@@ -140,9 +140,9 @@ public class TrayIcon {
     private static int NativeSetMenu(string packed) { return LinuxTrayBackend.SetMenu(packed); }
     private static int NativeNextEvent(int timeoutMs) { return LinuxTrayBackend.NextEvent(timeoutMs); }
 
-    static TrayIconCallback userCb;
-    static TrayMenuCallback menuCb;
-    static List<TrayMenuItem> menuItems;
+    static TrayIconCallback? userCb;
+    static TrayMenuCallback? menuCb;
+    static List<TrayMenuItem>? menuItems;
     static int posixLive;
     static int posixPumpStop;
     #elif MACOS
@@ -154,11 +154,11 @@ public class TrayIcon {
     private static int NativeNextEvent(int timeoutMs) { return MacTrayBackend.NextEvent(timeoutMs); }
 
     // Add 注册的用户点击回调。
-    static TrayIconCallback userCb;
+    static TrayIconCallback? userCb;
     // 菜单选中回调。
-    static TrayMenuCallback menuCb;
+    static TrayMenuCallback? menuCb;
     // 右键菜单模型（POSIX 侧副本）。
-    static List<TrayMenuItem> menuItems;
+    static List<TrayMenuItem>? menuItems;
     // 托盘后端是否在运行。
     static int posixLive;
     // 泵线程已退出标志（Remove 等它置位）。
@@ -168,8 +168,8 @@ public class TrayIcon {
     #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
     // 事件驱动状态握手锁与惰性等待队列（静态 .rodata 锁避免常驻堆对象）。
     static object stateLock = new object();
-    static List<Semaphore> syncWaiters;
-    static List<Gate> asyncWaiters;
+    static List<Semaphore>? syncWaiters;
+    static List<Gate>? asyncWaiters;
 
     private static bool IsStateReadyLocked(int kind) {
         #if WINDOWS
@@ -183,17 +183,17 @@ public class TrayIcon {
 
     private static void NotifyStateLocked() {
         if (TrayIcon.syncWaiters != null) {
-            for (int i = 0; i < TrayIcon.syncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < TrayIcon.syncWaiters!.Count; i = i + 1) {
                 TrayIcon.syncWaiters[i].Release();
             }
-            TrayIcon.syncWaiters.Clear();
+            TrayIcon.syncWaiters!.Clear();
             TrayIcon.syncWaiters = null;
         }
         if (TrayIcon.asyncWaiters != null) {
-            for (int i = 0; i < TrayIcon.asyncWaiters.Count; i = i + 1) {
+            for (int i = 0; i < TrayIcon.asyncWaiters!.Count; i = i + 1) {
                 TrayIcon.asyncWaiters[i].Signal();
             }
-            TrayIcon.asyncWaiters.Clear();
+            TrayIcon.asyncWaiters!.Clear();
             TrayIcon.asyncWaiters = null;
         }
     }
@@ -201,14 +201,14 @@ public class TrayIcon {
     private static void WaitStateSync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Semaphore waiter = null;
+            Semaphore? waiter = null;
             lock (TrayIcon.stateLock) {
                 if (TrayIcon.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Semaphore(0, 1);
                 if (TrayIcon.syncWaiters == null) { TrayIcon.syncWaiters = new List<Semaphore>(); }
-                TrayIcon.syncWaiters.Add(waiter);
+                TrayIcon.syncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -219,13 +219,13 @@ public class TrayIcon {
             } finally {
                 lock (TrayIcon.stateLock) {
                     if (TrayIcon.syncWaiters != null) {
-                        for (int i = TrayIcon.syncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = TrayIcon.syncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (TrayIcon.syncWaiters[i] == waiter) {
-                                TrayIcon.syncWaiters.RemoveAt(i);
+                                TrayIcon.syncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (TrayIcon.syncWaiters.Count == 0) { TrayIcon.syncWaiters = null; }
+                        if (TrayIcon.syncWaiters!.Count == 0) { TrayIcon.syncWaiters = null; }
                     }
                 }
                 waiter.Dispose();
@@ -236,14 +236,14 @@ public class TrayIcon {
     private static async Task WaitStateAsync(int kind, int timeoutMs) {
         long deadline = Stopwatch.GetMilliseconds() + (long)timeoutMs;
         while (true) {
-            Gate waiter = null;
+            Gate? waiter = null;
             lock (TrayIcon.stateLock) {
                 if (TrayIcon.IsStateReadyLocked(kind)) { return; }
                 long rem = deadline - Stopwatch.GetMilliseconds();
                 if (rem <= 0) { return; }
                 waiter = new Gate();
                 if (TrayIcon.asyncWaiters == null) { TrayIcon.asyncWaiters = new List<Gate>(); }
-                TrayIcon.asyncWaiters.Add(waiter);
+                TrayIcon.asyncWaiters!.Add(waiter);
             }
             try {
                 long rem = deadline - Stopwatch.GetMilliseconds();
@@ -254,13 +254,13 @@ public class TrayIcon {
             } finally {
                 lock (TrayIcon.stateLock) {
                     if (TrayIcon.asyncWaiters != null) {
-                        for (int i = TrayIcon.asyncWaiters.Count - 1; i >= 0; i = i - 1) {
+                        for (int i = TrayIcon.asyncWaiters!.Count - 1; i >= 0; i = i - 1) {
                             if (TrayIcon.asyncWaiters[i] == waiter) {
-                                TrayIcon.asyncWaiters.RemoveAt(i);
+                                TrayIcon.asyncWaiters!.RemoveAt(i);
                                 break;
                             }
                         }
-                        if (TrayIcon.asyncWaiters.Count == 0) { TrayIcon.asyncWaiters = null; }
+                        if (TrayIcon.asyncWaiters!.Count == 0) { TrayIcon.asyncWaiters = null; }
                     }
                 }
                 waiter.Close();
@@ -565,10 +565,10 @@ public class TrayIcon {
                 }
                 if (ev < 0) { break; }              // 后端已停
                 if (ev >= 65536) {
-                    TrayMenuCallback mcb = TrayIcon.menuCb;
+                    TrayMenuCallback? mcb = TrayIcon.menuCb;
                     if (mcb != null) { mcb(ev - 65536); }
                 } else {
-                    TrayIconCallback ucb = TrayIcon.userCb;
+                    TrayIconCallback? ucb = TrayIcon.userCb;
                     if (ucb != null) { ucb(ev); }
                 }
             }

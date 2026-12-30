@@ -13,18 +13,18 @@ internal class VorbisCodebook {
     public int LookupType;
 
     // Fast 10-bit lookup table indexed by LSB-first peeked bits.
-    byte[] fastLen;
-    int[] fastVal; // For scalar: original entry index. For VQ: compact used-entry index.
+    byte[] fastLen = new byte[0];
+    int[] fastVal = new int[0]; // For scalar: original entry index. For VQ: compact used-entry index.
 
     // Full binary tree fallback for codes > 10 bits or near end-of-packet.
-    int[] treeLeft;
-    int[] treeRight;
-    int[] treeVal;
+    int[] treeLeft = new int[0];
+    int[] treeRight = new int[0];
+    int[] treeVal = new int[0];
     int treeNodeCount;
     bool hasAnyEntry;
 
     // Pre-expanded VQ float vectors indexed by compactUsedIdx * Dimensions.
-    float[] vqValues;
+    float[] vqValues = new float[0];
 
     public static int Ilog(int v) {
         int ret = 0;
@@ -211,7 +211,7 @@ internal class VorbisCodebook {
         float deltaVal = 0.0f;
         bool sequenceP = false;
         int lookupValues = 0;
-        uint[] multiplicands = null;
+        uint[]? multiplicands = null;
 
         if (lookupType == 1 || lookupType == 2) {
             minVal = VorbisCodebook.Float32Unpack(reader.ReadBitsStrict(32));
@@ -237,7 +237,7 @@ internal class VorbisCodebook {
         cb.Dimensions = dim;
         cb.Entries = entries;
         cb.LookupType = lookupType;
-        cb.BuildHuffmanAndVq(lengths, minVal, deltaVal, sequenceP, lookupValues, multiplicands);
+        cb.BuildHuffmanAndVq(lengths, minVal, deltaVal, sequenceP, lookupValues, multiplicands!);
         return cb;
     }
 

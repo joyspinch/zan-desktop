@@ -84,7 +84,7 @@ internal class AudioClipHandleTable {
         return AudioClipHandleTable.Pack(slot, gen);
     }
 
-    public AudioClip Resolve(long handle) {
+    public AudioClip? Resolve(long handle) {
         if (handle <= 0L) {
             return null;
         }
@@ -94,7 +94,7 @@ internal class AudioClipHandleTable {
             return null;
         }
         this.Acquire();
-        AudioClip clip = null;
+        AudioClip? clip = null;
         if (slot < this.clips.Length && this.generations[slot] == gen) {
             clip = this.clips[slot];
         }
@@ -102,7 +102,7 @@ internal class AudioClipHandleTable {
         return clip;
     }
 
-    public AudioClip Free(long handle) {
+    public AudioClip? Free(long handle) {
         if (handle <= 0L) {
             return null;
         }
@@ -112,7 +112,7 @@ internal class AudioClipHandleTable {
             return null;
         }
         this.Acquire();
-        AudioClip removed = null;
+        AudioClip? removed = null;
         if (slot < this.clips.Length && this.generations[slot] == gen) {
             removed = this.clips[slot];
             this.clips[slot] = null;
@@ -138,7 +138,7 @@ internal class AudioClipHandleTable {
 
 // Single push-based interleaved s16 PCM ring-buffer stream.
 internal class AudioPcmStreamSlot {
-    public short[] Ring;
+    public short[]? Ring = new short[0];
     public int CapFrames;
     public int Freq;
     public int Channels;
@@ -205,7 +205,7 @@ internal class AudioPcmStreamBank {
         return ((long)gen << 8) | (long)(slotIndex + 1);
     }
 
-    AudioPcmStreamSlot ResolveLocked(long handle) {
+    AudioPcmStreamSlot? ResolveLocked(long handle) {
         if (handle <= 0L) {
             return null;
         }
@@ -275,7 +275,7 @@ internal class AudioPcmStreamBank {
 
     public void Destroy(long handle) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s != null) {
             s.Reset();
         }
@@ -297,7 +297,7 @@ internal class AudioPcmStreamBank {
             return 0;
         }
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s == null || s.Ring == null) {
             this.Release();
             return 0;
@@ -338,7 +338,7 @@ internal class AudioPcmStreamBank {
 
     public void Pause(long handle, bool paused) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s != null) {
             s.Paused = paused;
         }
@@ -347,7 +347,7 @@ internal class AudioPcmStreamBank {
 
     public void Flush(long handle) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s != null) {
             s.ReadPos = 0L;
             s.WritePos = 0L;
@@ -362,7 +362,7 @@ internal class AudioPcmStreamBank {
         if (!(g >= 0.0)) { g = 0.0; }
         if (g > 4.0) { g = 4.0; }
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s != null) {
             s.Gain = (float)g;
         }
@@ -375,7 +375,7 @@ internal class AudioPcmStreamBank {
         if (sp < 0.25) { sp = 0.25; }
         if (sp > 4.0) { sp = 4.0; }
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         if (s != null) {
             s.Speed = (float)sp;
         }
@@ -384,7 +384,7 @@ internal class AudioPcmStreamBank {
 
     public int BufferedMs(long handle) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         int ms = 0;
         if (s != null && s.Freq > 0) {
             long avail = s.WritePos - s.ReadPos;
@@ -398,7 +398,7 @@ internal class AudioPcmStreamBank {
 
     public long PlayedMs(long handle) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         long ms = 0L;
         if (s != null && s.Freq > 0) {
             ms = (long)((s.PlayedFrames * 1000.0) / (double)s.Freq);
@@ -409,7 +409,7 @@ internal class AudioPcmStreamBank {
 
     public int FreeFrames(long handle) {
         this.Acquire();
-        AudioPcmStreamSlot s = this.ResolveLocked(handle);
+        AudioPcmStreamSlot? s = this.ResolveLocked(handle);
         int freeF = 0;
         if (s != null) {
             long used = s.WritePos - s.ReadPos;
@@ -447,7 +447,7 @@ internal class AudioPcmStreamBank {
             float gFloat = (float)g;
             int sch = s.Channels;
             int cap = s.CapFrames;
-            short[] ring = s.Ring;
+            short[]? ring = s.Ring;
 
             for (int f = 0; f < frames; f++) {
                 long avail = s.WritePos - s.ReadPos;
@@ -494,11 +494,11 @@ internal class AudioPcmStreamBank {
 internal class AudioEngineSink : IAudioSink {
     const int ScratchChunkFrames = 256;
 
-    AudioMixer mixer;
-    AudioPcmStreamBank streams;
+    AudioMixer? mixer;
+    AudioPcmStreamBank? streams;
     float[] stereoScratch;
 
-    public AudioEngineSink(AudioMixer mixer, AudioPcmStreamBank streams) {
+    public AudioEngineSink(AudioMixer? mixer, AudioPcmStreamBank? streams) {
         this.mixer = mixer;
         this.streams = streams;
         this.stereoScratch = new float[AudioEngineSink.ScratchChunkFrames * 2];
@@ -508,12 +508,12 @@ internal class AudioEngineSink : IAudioSink {
         if (buffer == null || frameCount <= 0 || channels <= 0) {
             return;
         }
-        int devFreq = this.mixer.OutputSampleRate;
-        float masterVol = this.mixer.MasterVolume;
+        int devFreq = this.mixer!.OutputSampleRate;
+        float masterVol = this.mixer!.MasterVolume;
 
         if (channels == 2) {
-            this.mixer.MixRaw(buffer, 0, frameCount);
-            this.streams.MixAdditive(buffer, 0, frameCount, 2, devFreq, masterVol);
+            this.mixer!.MixRaw(buffer, 0, frameCount);
+            this.streams!.MixAdditive(buffer, 0, frameCount, 2, devFreq, masterVol);
             int total = frameCount * 2;
             for (int i = 0; i < total; i++) {
                 buffer[i] = AudioMixer.SoftClip(buffer[i]);
@@ -527,7 +527,7 @@ internal class AudioEngineSink : IAudioSink {
             int chunk = remaining > AudioEngineSink.ScratchChunkFrames
                 ? AudioEngineSink.ScratchChunkFrames
                 : remaining;
-            this.mixer.MixRaw(this.stereoScratch, 0, chunk);
+            this.mixer!.MixRaw(this.stereoScratch, 0, chunk);
             if (channels == 1) {
                 for (int f = 0; f < chunk; f++) {
                     int sIdx = f << 1;
@@ -548,7 +548,7 @@ internal class AudioEngineSink : IAudioSink {
             remaining = remaining - chunk;
         }
 
-        this.streams.MixAdditive(buffer, 0, frameCount, channels, devFreq, masterVol);
+        this.streams!.MixAdditive(buffer, 0, frameCount, channels, devFreq, masterVol);
         int totalSamples = frameCount * channels;
         for (int i = 0; i < totalSamples; i++) {
             buffer[i] = AudioMixer.SoftClip(buffer[i]);
@@ -570,11 +570,11 @@ public static class AudioEngine {
     static int sReady = 0;
     static long sMasterVolumeBits = 0x3FF0000000000000L; // IEEE-754 double 1.0
 
-    static AudioMixer sMixer = null;
-    static AudioDevice sDevice = null;
-    static AudioClipHandleTable sClips = null;
-    static AudioPcmStreamBank sStreams = null;
-    static AudioEngineSink sSink = null;
+    static AudioMixer? sMixer = null;
+    static AudioDevice? sDevice = null;
+    static AudioClipHandleTable? sClips = null;
+    static AudioPcmStreamBank? sStreams = null;
+    static AudioEngineSink? sSink = null;
     static string sErrMsg = "";
     static string sDriverName = "";
 
@@ -605,7 +605,7 @@ public static class AudioEngine {
             sDriverName = "";
 
             double vol = NativeMemory.AsF64(Atomic.Load(ref sMasterVolumeBits, MemoryOrder.Acquire));
-            sMixer.SetMasterVolume((float)vol);
+            sMixer!.SetMasterVolume((float)vol);
             Atomic.Store(ref sInitState, 2, MemoryOrder.Release);
             return;
         }
@@ -621,7 +621,7 @@ public static class AudioEngine {
         AudioEngine.ReleaseSpin(ref sStrLock);
     }
 
-    static byte[] CopyStringBytes(string data, int len) {
+    static byte[]? CopyStringBytes(string data, int len) {
         if (data == null || len <= 0) {
             AudioEngine.SetError("no data");
             return null;
@@ -640,7 +640,7 @@ public static class AudioEngine {
         return bytes;
     }
 
-    static byte[] ReadFileBytes(string path) {
+    static byte[]? ReadFileBytes(string path) {
         if (path == null || path.Length == 0) {
             AudioEngine.SetError("path is empty");
             return null;
@@ -670,13 +670,13 @@ public static class AudioEngine {
         }
     }
 
-    static nint DecodeClipBytes(byte[] bytes, int formatMode) {
+    static nint DecodeClipBytes(byte[]? bytes, int formatMode) {
         // formatMode: 0 = WAV, 1 = OGG (with auto-fallback WAV/FLAC), 2 = FLAC, 3 = Auto
         if (bytes == null || bytes.Length == 0) {
             return (nint)0;
         }
         try {
-            AudioClip clip = null;
+            AudioClip? clip = null;
             if (formatMode == 0) {
                 clip = WavCodec.Decode(bytes);
             } else if (formatMode == 2) {
@@ -700,7 +700,7 @@ public static class AudioEngine {
                 AudioEngine.SetError("decoded audio clip is invalid");
                 return (nint)0;
             }
-            long handle = sClips.Allocate(clip);
+            long handle = sClips!.Allocate(clip);
             if (handle == 0L) {
                 AudioEngine.SetError("audio clip table full");
                 return (nint)0;
@@ -722,7 +722,7 @@ public static class AudioEngine {
         }
 
         AudioEngine.SetError("");
-        sMixer.StopAll();
+        sMixer!.StopAll();
 
         AudioDeviceConfig cfg = new AudioDeviceConfig(
             AudioEngine.DefaultSampleRate,
@@ -755,14 +755,14 @@ public static class AudioEngine {
         AudioEngine.AcquireSpin(ref sLifecycleLock);
         Atomic.Store(ref sReady, 0, MemoryOrder.Release);
 
-        AudioDevice dev = sDevice;
+        AudioDevice? dev = sDevice;
         sDevice = null;
         if (dev != null) {
             dev.Close();
         }
 
-        sMixer.StopAll();
-        sStreams.CloseAll();
+        sMixer!.StopAll();
+        sStreams!.CloseAll();
 
         AudioEngine.AcquireSpin(ref sStrLock);
         sDriverName = "";
@@ -790,7 +790,7 @@ public static class AudioEngine {
         if (Atomic.Load(ref sReady, MemoryOrder.Acquire) == 0) {
             return 0;
         }
-        AudioDevice dev = sDevice;
+        AudioDevice? dev = sDevice;
         return dev != null ? dev.Pump() : 0;
     }
 
@@ -801,7 +801,7 @@ public static class AudioEngine {
             v = 0.0;
         }
         Atomic.Store(ref sMasterVolumeBits, NativeMemory.AsI64(v), MemoryOrder.Release);
-        sMixer.SetMasterVolume((float)v);
+        sMixer!.SetMasterVolume((float)v);
     }
 
     public static double Volume() {
@@ -821,12 +821,12 @@ public static class AudioEngine {
 
     public static int ActiveVoices() {
         AudioEngine.EnsureInitialized();
-        return sMixer.ActiveVoiceCount;
+        return sMixer!.ActiveVoiceCount;
     }
 
     public static void StopAll() {
         AudioEngine.EnsureInitialized();
-        sMixer.StopAll();
+        sMixer!.StopAll();
     }
 
     public static string LastError() {
@@ -840,54 +840,54 @@ public static class AudioEngine {
     public static nint LoadWav(string path) {
         AudioEngine.EnsureInitialized();
         AudioEngine.SetError("");
-        byte[] bytes = AudioEngine.ReadFileBytes(path);
+        byte[]? bytes = AudioEngine.ReadFileBytes(path);
         return AudioEngine.DecodeClipBytes(bytes, 0);
     }
 
     public static nint LoadWavMem(string data, int len) {
         AudioEngine.EnsureInitialized();
         AudioEngine.SetError("");
-        byte[] bytes = AudioEngine.CopyStringBytes(data, len);
-        return AudioEngine.DecodeClipBytes(bytes, 0);
+        byte[]? bytes = AudioEngine.CopyStringBytes(data, len);
+        return AudioEngine.DecodeClipBytes(bytes!, 0);
     }
 
     public static nint LoadOgg(string path) {
         AudioEngine.EnsureInitialized();
         AudioEngine.SetError("");
-        byte[] bytes = AudioEngine.ReadFileBytes(path);
-        return AudioEngine.DecodeClipBytes(bytes, 1);
+        byte[]? bytes = AudioEngine.ReadFileBytes(path);
+        return AudioEngine.DecodeClipBytes(bytes!, 1);
     }
 
     public static nint LoadOggMem(string data, int len) {
         AudioEngine.EnsureInitialized();
         AudioEngine.SetError("");
-        byte[] bytes = AudioEngine.CopyStringBytes(data, len);
-        return AudioEngine.DecodeClipBytes(bytes, 1);
+        byte[]? bytes = AudioEngine.CopyStringBytes(data, len);
+        return AudioEngine.DecodeClipBytes(bytes!, 1);
     }
 
     public static void FreeClip(nint clipHandle) {
         AudioEngine.EnsureInitialized();
-        AudioClip removed = sClips.Free((long)clipHandle);
+        AudioClip? removed = sClips!.Free((long)clipHandle);
         if (removed != null) {
-            sMixer.StopClip(removed);
+            sMixer!.StopClip(removed);
         }
     }
 
     public static int ClipFrequency(nint clipHandle) {
         AudioEngine.EnsureInitialized();
-        AudioClip clip = sClips.Resolve((long)clipHandle);
+        AudioClip? clip = sClips!.Resolve((long)clipHandle);
         return clip != null ? clip.SampleRate : 0;
     }
 
     public static int ClipChannels(nint clipHandle) {
         AudioEngine.EnsureInitialized();
-        AudioClip clip = sClips.Resolve((long)clipHandle);
+        AudioClip? clip = sClips!.Resolve((long)clipHandle);
         return clip != null ? clip.Channels : 0;
     }
 
     public static int ClipDurationMs(nint clipHandle) {
         AudioEngine.EnsureInitialized();
-        AudioClip clip = sClips.Resolve((long)clipHandle);
+        AudioClip? clip = sClips!.Resolve((long)clipHandle);
         return clip != null ? clip.DurationMilliseconds : 0;
     }
 
@@ -896,12 +896,12 @@ public static class AudioEngine {
         if (Atomic.Load(ref sReady, MemoryOrder.Acquire) == 0) {
             return 0L;
         }
-        AudioClip clip = sClips.Resolve((long)clipHandle);
+        AudioClip? clip = sClips!.Resolve((long)clipHandle);
         if (clip == null || !clip.IsValid) {
             return 0L;
         }
         float g = gain >= 0.0 ? (float)gain : 0.0f;
-        VoiceHandle vh = sMixer.Play(clip, g, 0.0f, 1.0f, loop != 0);
+        VoiceHandle vh = sMixer!.Play(clip, g, 0.0f, 1.0f, loop != 0);
 #if WASM32
         AudioEngine.Pump();
 #endif
@@ -913,33 +913,33 @@ public static class AudioEngine {
 #if WASM32
         AudioEngine.Pump();
 #endif
-        return sMixer.IsPlaying(VoiceHandle.FromRaw(voice));
+        return sMixer!.IsPlaying(VoiceHandle.FromRaw(voice));
     }
 
     public static void VoiceStop(long voice) {
         AudioEngine.EnsureInitialized();
-        sMixer.Stop(VoiceHandle.FromRaw(voice));
+        sMixer!.Stop(VoiceHandle.FromRaw(voice));
     }
 
     public static void VoiceSetGain(long voice, double gain) {
         AudioEngine.EnsureInitialized();
         float g = gain >= 0.0 ? (float)gain : 0.0f;
-        sMixer.SetVoiceGain(VoiceHandle.FromRaw(voice), g);
+        sMixer!.SetVoiceGain(VoiceHandle.FromRaw(voice), g);
     }
 
     public static long StreamCreate(int sampleRate, int channels, int bufferMs) {
         AudioEngine.EnsureInitialized();
-        return sStreams.Create(sampleRate, channels, bufferMs);
+        return sStreams!.Create(sampleRate, channels, bufferMs);
     }
 
     public static void StreamDestroy(long handle) {
         AudioEngine.EnsureInitialized();
-        sStreams.Destroy(handle);
+        sStreams!.Destroy(handle);
     }
 
     public static int StreamWrite(long handle, nint pcmPtr, int frames) {
         AudioEngine.EnsureInitialized();
-        int n = sStreams.Write(handle, pcmPtr, frames);
+        int n = sStreams!.Write(handle, pcmPtr, frames);
 #if WASM32
         AudioEngine.Pump();
 #endif
@@ -951,7 +951,7 @@ public static class AudioEngine {
             return 0;
         }
         AudioEngine.EnsureInitialized();
-        int n = sStreams.Write(handle, (nint)pcmBytes, frames);
+        int n = sStreams!.Write(handle, (nint)pcmBytes, frames);
 #if WASM32
         AudioEngine.Pump();
 #endif
@@ -960,36 +960,36 @@ public static class AudioEngine {
 
     public static void StreamPause(long handle, bool paused) {
         AudioEngine.EnsureInitialized();
-        sStreams.Pause(handle, paused);
+        sStreams!.Pause(handle, paused);
     }
 
     public static void StreamFlush(long handle) {
         AudioEngine.EnsureInitialized();
-        sStreams.Flush(handle);
+        sStreams!.Flush(handle);
     }
 
     public static void StreamSetGain(long handle, double gain) {
         AudioEngine.EnsureInitialized();
-        sStreams.SetGain(handle, gain);
+        sStreams!.SetGain(handle, gain);
     }
 
     public static void StreamSetSpeed(long handle, double speed) {
         AudioEngine.EnsureInitialized();
-        sStreams.SetSpeed(handle, speed);
+        sStreams!.SetSpeed(handle, speed);
     }
 
     public static int StreamBufferedMs(long handle) {
         AudioEngine.EnsureInitialized();
-        return sStreams.BufferedMs(handle);
+        return sStreams!.BufferedMs(handle);
     }
 
     public static long StreamPlayedMs(long handle) {
         AudioEngine.EnsureInitialized();
-        return sStreams.PlayedMs(handle);
+        return sStreams!.PlayedMs(handle);
     }
 
     public static int StreamFreeFrames(long handle) {
         AudioEngine.EnsureInitialized();
-        return sStreams.FreeFrames(handle);
+        return sStreams!.FreeFrames(handle);
     }
 }

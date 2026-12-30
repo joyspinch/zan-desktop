@@ -13,12 +13,12 @@ public partial class AutomationWindow {
 
     public nint Handle { get { return this.handle; } }
 
-    public static AutomationWindow FromHandle(nint hwnd) {
+    public static AutomationWindow? FromHandle(nint hwnd) {
         if (hwnd == (nint)0) { return null; }
         return new AutomationWindow(hwnd);
     }
 
-    public static AutomationWindow Find(string title) {
+    public static AutomationWindow? Find(string title) {
         nint hwnd = AutomationWindow.FindWindowByTitle(title);
         if (hwnd == (nint)0) { return null; }
         return new AutomationWindow(hwnd);
@@ -33,7 +33,7 @@ public partial class AutomationWindow {
     public bool IsEnabled() { return AutomationWindow.IsEnabled(this.handle); }
     public bool IsMinimized() { return AutomationWindow.IsMinimized(this.handle); }
     public bool IsMaximized() { return AutomationWindow.IsMaximized(this.handle); }
-    public AutomationWindow GetParent() { return AutomationWindow.FromHandle(AutomationWindow.GetParent(this.handle)); }
+    public AutomationWindow GetParent() { return AutomationWindow.FromHandle(AutomationWindow.GetParent(this.handle))!; }
     public WindowRect GetRect() { return AutomationWindow.GetRect(this.handle); }
     public WindowRect GetClientRect() { return AutomationWindow.GetClientRect(this.handle); }
     public bool Move(int x, int y, int w, int h, bool repaint) { return AutomationWindow.Move(this.handle, x, y, w, h, repaint); }

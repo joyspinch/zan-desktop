@@ -4,12 +4,12 @@ namespace Zan.Desktop.Media.AudioEngine;
 
 // Decoded result container for non-throwing WAV parsing.
 public class WavDecodeResult {
-    public AudioClip Clip;
+    public AudioClip? Clip;
     public string Error;
 
     public bool Success { get { return this.Clip != null; } }
 
-    public WavDecodeResult(AudioClip clip, string error) {
+    public WavDecodeResult(AudioClip? clip, string error) {
         this.Clip = clip;
         this.Error = error;
     }

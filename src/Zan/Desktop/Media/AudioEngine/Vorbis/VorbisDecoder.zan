@@ -10,31 +10,31 @@ internal class VorbisDecoder {
     int blockSize0;
     int blockSize1;
 
-    VorbisCodebook[] codebooks;
-    VorbisFloor[] floors;
-    VorbisResidue[] residues;
-    VorbisMapping[] mappings;
-    VorbisMode[] modes;
+    VorbisCodebook[] codebooks = new VorbisCodebook[0];
+    VorbisFloor[] floors = new VorbisFloor[0];
+    VorbisResidue[] residues = new VorbisResidue[0];
+    VorbisMapping[] mappings = new VorbisMapping[0];
+    VorbisMode[] modes = new VorbisMode[0];
     int modeBits;
 
-    VorbisImdct imdct0;
-    VorbisImdct imdct1;
-    float[] window0;
-    float[] window1;
+    VorbisImdct? imdct0;
+    VorbisImdct? imdct1;
+    float[] window0 = new float[0];
+    float[] window1 = new float[0];
 
     // Reusable per-channel frame buffers.
-    float[][] floorBufs;
-    float[][] residueBufs;
-    float[][] timeBufs;
-    float[][] prevRight;
-    bool[] noResidue;
-    int[] chIndicesScratch;
-    bool[] doNotDecodeScratch;
-    float[] flatResidueScratch;
-    int[] classScratch;
-    int[] floor1YScratch;
-    bool[] floor1Step2Scratch;
-    float[] floor0LspScratch;
+    float[][]? floorBufs;
+    float[][]? residueBufs;
+    float[][]? timeBufs;
+    float[][]? prevRight;
+    bool[] noResidue = new bool[0];
+    int[] chIndicesScratch = new int[0];
+    bool[] doNotDecodeScratch = new bool[0];
+    float[] flatResidueScratch = new float[0];
+    int[] classScratch = new int[0];
+    int[] floor1YScratch = new int[0];
+    bool[] floor1Step2Scratch = new bool[0];
+    float[] floor0LspScratch = new float[0];
 
     bool hasPrevBlock;
     int prevBlockSize;
@@ -298,7 +298,7 @@ internal class VorbisDecoder {
             res.Decode(
                 reader,
                 this.codebooks,
-                this.residueBufs,
+                this.residueBufs!,
                 this.chIndicesScratch,
                 this.doNotDecodeScratch,
                 subChCount,
@@ -355,7 +355,7 @@ internal class VorbisDecoder {
             rightWin = this.window0;
         }
 
-        VorbisImdct imdct = mode.BlockFlag != 0 ? this.imdct1 : this.imdct0;
+        VorbisImdct? imdct = mode.BlockFlag != 0 ? this.imdct1 : this.imdct0;
         for (int c = 0; c < ch; c++) {
             float[] timeBuf = this.timeBufs[c];
             if (this.noResidue[c]) {
@@ -367,7 +367,7 @@ internal class VorbisDecoder {
             for (int k = 0; k < n2; k++) {
                 resBuf[k] = resBuf[k] * flBuf[k];
             }
-            imdct.Inverse(resBuf, timeBuf);
+            imdct!.Inverse(resBuf, timeBuf);
 
             // Apply Vorbis slope window.
             for (int i = 0; i < leftStart; i++) {
@@ -462,19 +462,19 @@ internal class VorbisDecoder {
     public AudioClip DecodeStream(byte[] data) {
         OggPageReader pageReader = new OggPageReader(data);
 
-        OggPacket identPkt = pageReader.NextPacket();
+        OggPacket? identPkt = pageReader.NextPacket();
         if (identPkt == null) {
             throw new FormatException("No Vorbis identification header packet found in Ogg stream.");
         }
         this.ParseIdentHeader(identPkt);
 
-        OggPacket commentPkt = pageReader.NextPacket();
+        OggPacket? commentPkt = pageReader.NextPacket();
         if (commentPkt == null) {
             throw new FormatException("Missing Vorbis comment header packet.");
         }
         this.ParseCommentHeader(commentPkt);
 
-        OggPacket setupPkt = pageReader.NextPacket();
+        OggPacket? setupPkt = pageReader.NextPacket();
         if (setupPkt == null) {
             throw new FormatException("Missing Vorbis setup header packet.");
         }
@@ -488,7 +488,7 @@ internal class VorbisDecoder {
         long endGranule = -1L;
 
         while (true) {
-            OggPacket pkt = pageReader.NextPacket();
+            OggPacket? pkt = pageReader.NextPacket();
             if (pkt == null) {
                 break;
             }

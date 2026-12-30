@@ -19,7 +19,7 @@ namespace Zan.Desktop.Media.AudioEngine;
 [ThreadSafe]
 public partial class AudioDevice : IDisposable {
     AudioDeviceConfig config;
-    IAudioSink sink;
+    IAudioSink? sink;
     float[] scratchFloat;
     string lastError;
     bool isOpen;
@@ -59,7 +59,7 @@ public partial class AudioDevice : IDisposable {
         }
     }
 
-    public AudioDevice(AudioDeviceConfig config, IAudioSink sink) {
+    public AudioDevice(AudioDeviceConfig config, IAudioSink? sink) {
         this.config = (config != null ? config : AudioDeviceConfig.Default()).Normalized();
         this.sink = sink;
         this.scratchFloat = new float[this.config.BufferFrames * this.config.Channels];
@@ -127,7 +127,7 @@ public partial class AudioDevice : IDisposable {
 
     void RenderInto(float[] target, int frames, int channels) {
         if (this.sink != null) {
-            this.sink.Render(target, frames, channels);
+            this.sink!.Render(target, frames, channels);
         } else {
             NativeMemory.Fill((nint)target, 0, frames * channels * 4);
         }

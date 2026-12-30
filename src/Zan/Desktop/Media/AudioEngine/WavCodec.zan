@@ -262,7 +262,7 @@ public static class WavCodec {
         if (!res.Success) {
             throw new FormatException(res.Error);
         }
-        return res.Clip;
+        return res.Clip!;
     }
 
     // Encodes an AudioClip into RIFF/WAVE integer PCM (8, 16, 24, or 32 bits per sample).
