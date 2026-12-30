@@ -28,18 +28,19 @@ class DesktopOverlayCompanionTest {
     #endif
 
     static void Main() {
-        App app = App.CreateOffscreen("overlay-companion", 200, 200);
-        app.SetChromeVisible(false);
-        app.SetTopmost(true);
-        app.SetTransparent(true);
-        app.SetClickThrough(true);
-        app.StartWindowDrag();
-        bool stateOn = app.IsTopmost() && app.IsTransparent() && app.IsClickThrough();
-        app.SetClickThrough(false);
-        bool keepTransparent = app.IsTransparent() && !app.IsClickThrough();
-        app.SetTransparent(false);
-        app.SetTopmost(false);
-        bool stateOff = !app.IsTopmost() && !app.IsTransparent() && !app.IsClickThrough();
+        Window win = new Window();
+        win.Title = "overlay-companion";
+        win.Width = 200;
+        win.Height = 200;
+        win.CustomTitleBar = false;
+        win.SetAlwaysOnTop(true);
+        win.SetWindowStyle(true, true, false);
+        bool stateOn = win.AlwaysOnTop && win.Transparent && win.ToolWindow && !win.Resizable;
+        win.SetWindowStyle(true, false, true);
+        bool keepTransparent = win.Transparent && !win.ToolWindow && win.Resizable;
+        win.SetWindowStyle(false, false, true);
+        win.SetAlwaysOnTop(false);
+        bool stateOff = !win.AlwaysOnTop && !win.Transparent && !win.ToolWindow;
         Console.WriteLine("app-overlay-state: " + Convert.ToString(stateOn && keepTransparent && stateOff ? 1 : 0));
 
         #if WINDOWS
