@@ -508,7 +508,7 @@ public class TaskScheduler {
                     if ((line[i] & 255) == 34) {
                         if (i + 1 < n && (line[i + 1] & 255) == 34) {
                             if (sb == null) { sb = new StringBuilder(); }
-                            if (i > segStart) { sb.Append(line.Substring(segStart, i - segStart)); }
+                            if (i > segStart) { sb.Append(new StringView((nint)line + (nint)segStart, i - segStart)); }
                             sb.Append("\"");
                             i = i + 2;
                             segStart = i;
@@ -519,7 +519,7 @@ public class TaskScheduler {
                     i = i + 1;
                 }
                 string val = sb == null ? line.Substring(segStart, i - segStart)
-                    : (i > segStart ? sb.Append(line.Substring(segStart, i - segStart)).ToString() : sb.ToString());
+                    : (i > segStart ? sb.Append(new StringView((nint)line + (nint)segStart, i - segStart)).ToString() : sb.ToString());
                 cols.Add(val);
                 if (i < n && (line[i] & 255) == 34) { i = i + 1; }
                 while (i < n && (line[i] & 255) != 44) { i = i + 1; }

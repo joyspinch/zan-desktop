@@ -233,7 +233,7 @@ public class Display {
             // 一定要是带位置的几何串（WxH+X+Y），不能是尾部的物理尺寸
             List<int> nums = Display.Ints(line.Substring(s, line.Length - s));
             if (nums.Count < 4) { continue; }
-            if (line.Substring(s, line.Length - s).IndexOf("+") < 0) { continue; }
+            if (line.IndexOf("+", s) < 0) { continue; }
             d.width = nums[0];
             d.height = nums[1];
             d.x = nums[2];

@@ -535,12 +535,12 @@ public class TrayIcon {
             for (int j = 0; j < tn; j = j + 1) {
                 int c = text[j] & 255;
                 if (c == 9 || c == 10 || c == 13) {
-                    if (j > segStart) { sb.Append(text.Substring(segStart, j - segStart)); }
+                    if (j > segStart) { sb.Append(new StringView((nint)text + (nint)segStart, j - segStart)); }
                     sb.Append(" ");
                     segStart = j + 1;
                 }
             }
-            if (tn > segStart) { sb.Append(text.Substring(segStart, tn - segStart)); }
+            if (tn > segStart) { sb.Append(new StringView((nint)text + (nint)segStart, tn - segStart)); }
             sb.Append("\n");
         }
         return sb.ToString();

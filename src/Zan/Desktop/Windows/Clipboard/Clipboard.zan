@@ -726,14 +726,14 @@ public class Clipboard {
                 || c == 95 || c == 126;
             if (!safe) {
                 if (i > start) {
-                    sb.Append(full.Substring(start, i - start));
+                    sb.Append(new StringView((nint)full + (nint)start, i - start));
                 }
                 sb.Append("%" + Encoding.ByteToHex(c));
                 start = i + 1;
             }
         }
         if (start < len) {
-            sb.Append(full.Substring(start, len - start));
+            sb.Append(new StringView((nint)full + (nint)start, len - start));
         }
         return sb.ToString();
     }
