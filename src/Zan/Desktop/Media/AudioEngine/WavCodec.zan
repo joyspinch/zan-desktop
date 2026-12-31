@@ -41,6 +41,18 @@ public static class WavCodec {
         data[offset + 3] = (byte)((value >> 24) & 0xFFU);
     }
 
+    static void WriteI32LE(byte[] data, int offset, int value) {
+        data[offset] = (byte)(value & 0xFF);
+        data[offset + 1] = (byte)((value >> 8) & 0xFF);
+        data[offset + 2] = (byte)((value >> 16) & 0xFF);
+        data[offset + 3] = (byte)((value >> 24) & 0xFF);
+    }
+
+    static int ReadI32LE(byte[] data, int offset) {
+        uint u = WavCodec.ReadU32LE(data, offset);
+        return u >= 0x80000000U ? (int)((long)u - 4294967296L) : (int)u;
+    }
+
     static bool MatchesExtensibleSubGuidTail(byte[] data, int subGuidOffset) {
         // KSDATAFORMAT_SUBTYPE_{PCM,IEEE_FLOAT} tail bytes 4..15:
         // 00 00 10 00 80 00 00 AA 00 38 9B 71
@@ -237,7 +249,7 @@ public static class WavCodec {
         const double invScale = 1.0 / 2147483648.0;
         int p = dataOffset;
         for (int i = 0; i < totalSamples; i++) {
-            int raw = (int)WavCodec.ReadU32LE(data, p);
+            int raw = WavCodec.ReadI32LE(data, p);
             pcm[i] = (float)((double)raw * invScale);
             p = p + 4;
         }
@@ -246,7 +258,7 @@ public static class WavCodec {
     static void DecodeFloat32(byte[] data, int dataOffset, float[] pcm, int totalSamples) {
         int p = dataOffset;
         for (int i = 0; i < totalSamples; i++) {
-            int bits = (int)WavCodec.ReadU32LE(data, p);
+            int bits = WavCodec.ReadI32LE(data, p);
             if ((bits & 0x7F800000) == 0x7F800000) {
                 pcm[i] = 0.0f;
             } else {
@@ -349,7 +361,7 @@ public static class WavCodec {
                 if (scaled < -2147483648.0) { scaled = -2147483648.0; }
                 if (scaled > 2147483647.0) { scaled = 2147483647.0; }
                 int q = (int)Math.Round(scaled);
-                WavCodec.WriteU32LE(outBytes, p, (uint)q);
+                WavCodec.WriteI32LE(outBytes, p, q);
                 p = p + 4;
             }
         }
@@ -411,7 +423,7 @@ public static class WavCodec {
         for (int i = 0; i < totalSamples; i++) {
             float s = WavCodec.SanitizeSample(src[i]);
             int bits = NativeMemory.AsI32(s);
-            WavCodec.WriteU32LE(outBytes, p, (uint)bits);
+            WavCodec.WriteI32LE(outBytes, p, bits);
             p = p + 4;
         }
 

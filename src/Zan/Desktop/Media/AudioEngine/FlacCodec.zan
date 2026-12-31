@@ -63,7 +63,7 @@ internal class FlacBitReader {
         ulong raw = this.ReadBits64(count);
         ulong signBit = 1UL << (count - 1);
         if ((raw & signBit) != 0UL) {
-            return (long)(raw - (1UL << count));
+            return (long)raw - (1L << count);
         }
         return (long)raw;
     }
@@ -561,10 +561,20 @@ internal class FlacStreamDecoder {
         }
 
         if (wastedBits > 0) {
+            if (wastedBits >= 63) {
+                throw new FormatException("FLAC subframe wasted bits out of range.");
+            }
             for (int i = 0; i < blockSize; i++) {
-                dst[i] = dst[i] << wastedBits;
+                dst[i] = FlacStreamDecoder.ClampSample64(dst[i] * (1L << wastedBits));
             }
         }
+    }
+
+    static long ClampSample64(long v) {
+        const long limit = 4294967296L;
+        if (v > limit) { return limit; }
+        if (v < -limit) { return -limit; }
+        return v;
     }
 
     void DecodeFixedSubframe(long[] dst, int blockSize, int effBps, int order) {
@@ -578,19 +588,19 @@ internal class FlacStreamDecoder {
 
         if (order == 1) {
             for (int i = 1; i < blockSize; i++) {
-                dst[i] = dst[i] + dst[i - 1];
+                dst[i] = FlacStreamDecoder.ClampSample64(FlacStreamDecoder.ClampSample64(dst[i]) + dst[i - 1]);
             }
         } else if (order == 2) {
             for (int i = 2; i < blockSize; i++) {
-                dst[i] = dst[i] + 2L * dst[i - 1] - dst[i - 2];
+                dst[i] = FlacStreamDecoder.ClampSample64(FlacStreamDecoder.ClampSample64(dst[i]) + 2L * dst[i - 1] - dst[i - 2]);
             }
         } else if (order == 3) {
             for (int i = 3; i < blockSize; i++) {
-                dst[i] = dst[i] + 3L * dst[i - 1] - 3L * dst[i - 2] + dst[i - 3];
+                dst[i] = FlacStreamDecoder.ClampSample64(FlacStreamDecoder.ClampSample64(dst[i]) + 3L * dst[i - 1] - 3L * dst[i - 2] + dst[i - 3]);
             }
         } else if (order == 4) {
             for (int i = 4; i < blockSize; i++) {
-                dst[i] = dst[i] + 4L * dst[i - 1] - 6L * dst[i - 2] + 4L * dst[i - 3] - dst[i - 4];
+                dst[i] = FlacStreamDecoder.ClampSample64(FlacStreamDecoder.ClampSample64(dst[i]) + 4L * dst[i - 1] - 6L * dst[i - 2] + 4L * dst[i - 3] - dst[i - 4]);
             }
         }
     }
@@ -624,7 +634,7 @@ internal class FlacStreamDecoder {
             for (int j = 0; j < order; j++) {
                 sum = sum + (long)coeffs[j] * dst[i - j - 1];
             }
-            dst[i] = dst[i] + (sum >> qlpShift);
+            dst[i] = FlacStreamDecoder.ClampSample64(FlacStreamDecoder.ClampSample64(dst[i]) + (sum >> qlpShift));
         }
     }
 
@@ -704,9 +714,9 @@ internal class FlacStreamDecoder {
             long[] ch0 = this.channelBuffers[0];
             long[] ch1 = this.channelBuffers[1];
             for (int i = 0; i < blockSize; i++) {
-                long mid = ch0[i];
-                long side = ch1[i];
-                mid = (mid << 1) | (side & 1L);
+                long mid = FlacStreamDecoder.ClampSample64(ch0[i]);
+                long side = FlacStreamDecoder.ClampSample64(ch1[i]);
+                mid = (mid * 2L) | (side & 1L);
                 ch0[i] = (mid + side) >> 1;
                 ch1[i] = (mid - side) >> 1;
             }
@@ -818,13 +828,18 @@ public static class FlacCodec {
         int channels = info.Channels;
         int sampleRate = info.SampleRate;
 
+        const long maxDecodedSamples = 134217728L; // 512 MiB float32 safety ceiling
         long initialFrames = info.TotalSamples > 0L ? info.TotalSamples : (long)(info.MaxBlockSize * 4);
         if (initialFrames < 1024L) {
             initialFrames = 1024L;
         }
+        // Cap pre-allocation so a small file declaring a huge STREAMINFO TotalSamples cannot OOM.
+        if (initialFrames > 65536L) {
+            initialFrames = 65536L;
+        }
         long initialSamples64 = initialFrames * (long)channels;
-        if (initialSamples64 > 2147483647L) {
-            throw new FormatException("FLAC decoded buffer exceeds 2 GiB sample limit.");
+        if (initialSamples64 > maxDecodedSamples) {
+            initialSamples64 = maxDecodedSamples;
         }
 
         float[] pcm = new float[(int)initialSamples64];
@@ -839,7 +854,7 @@ public static class FlacCodec {
             }
             int frameSamples = decodedFrames * channels;
             long needed64 = (long)writtenSamples + (long)frameSamples;
-            if (needed64 > 2147483647L) {
+            if (needed64 > maxDecodedSamples) {
                 throw new FormatException("FLAC decoded sample count exceeds supported limit.");
             }
             if ((int)needed64 > pcm.Length) {
@@ -847,16 +862,16 @@ public static class FlacCodec {
                 if (newCap64 < needed64) {
                     newCap64 = needed64;
                 }
-                if (newCap64 > 2147483647L) {
-                    newCap64 = 2147483647L;
+                if (newCap64 > maxDecodedSamples) {
+                    newCap64 = maxDecodedSamples;
                 }
                 float[] grown = new float[(int)newCap64];
                 if (writtenSamples > 0) {
-                    NativeMemory.Copy((nint)grown, (nint)pcm, writtenSamples * 4);
+                    NativeMemory.Copy((nint)grown, (nint)pcm, (int)((long)writtenSamples * 4L));
                 }
                 pcm = grown;
             }
-            NativeMemory.Copy((nint)pcm + (nint)(writtenSamples * 4), (nint)frameBuf, frameSamples * 4);
+            NativeMemory.Copy((nint)pcm + (nint)((long)writtenSamples * 4L), (nint)frameBuf, (int)((long)frameSamples * 4L));
             writtenSamples = writtenSamples + frameSamples;
         }
 
@@ -866,7 +881,7 @@ public static class FlacCodec {
 
         if (writtenSamples != pcm.Length) {
             float[] exact = new float[writtenSamples];
-            NativeMemory.Copy((nint)exact, (nint)pcm, writtenSamples * 4);
+            NativeMemory.Copy((nint)exact, (nint)pcm, (int)((long)writtenSamples * 4L));
             pcm = exact;
         }
 

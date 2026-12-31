@@ -331,6 +331,9 @@ internal class VorbisCodebook {
                 int vqBase = compactIdx * dim;
                 float last = 0.0f;
                 if (this.LookupType == 1) {
+                    if (lookupValues <= 0) {
+                        throw new FormatException("Vorbis VQ lookup1 table is empty.");
+                    }
                     int indexDiv = 1;
                     for (int d = 0; d < dim; d++) {
                         int multOff = (i / indexDiv) % lookupValues;
@@ -339,7 +342,7 @@ internal class VorbisCodebook {
                             last = val;
                         }
                         this.vqValues[vqBase + d] = val;
-                        if (d + 1 < dim) {
+                        if (d + 1 < dim && indexDiv <= entries / lookupValues) {
                             indexDiv = indexDiv * lookupValues;
                         }
                     }

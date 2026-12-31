@@ -391,8 +391,9 @@ internal class VorbisDecoder {
             int curHalf = n2;
             emitted = (prevHalf + curHalf) >> 1;
 
+            const long maxDecodedSamples = 134217728L;
             long neededSamples = ((long)outWrittenFrames + (long)emitted) * (long)ch;
-            if (neededSamples > 2147483647L) {
+            if (neededSamples > maxDecodedSamples) {
                 throw new FormatException("Vorbis decoded sample count exceeds supported buffer limit.");
             }
             if ((int)neededSamples > outPcm.Length) {
@@ -400,13 +401,13 @@ internal class VorbisDecoder {
                 if (newCap < neededSamples) {
                     newCap = neededSamples;
                 }
-                if (newCap > 2147483647L) {
-                    newCap = 2147483647L;
+                if (newCap > maxDecodedSamples) {
+                    newCap = maxDecodedSamples;
                 }
                 float[] grown = new float[(int)newCap];
-                int existingSamples = outWrittenFrames * ch;
-                if (existingSamples > 0) {
-                    NativeMemory.Copy((nint)grown, (nint)outPcm, existingSamples * 4);
+                long existingSamples = (long)outWrittenFrames * (long)ch;
+                if (existingSamples > 0L) {
+                    NativeMemory.Copy((nint)grown, (nint)outPcm, (int)(existingSamples * 4L));
                 }
                 outPcm = grown;
             }
@@ -524,12 +525,15 @@ internal class VorbisDecoder {
             throw new FormatException("Ogg Vorbis stream contains zero decoded audio frames.");
         }
 
-        int totalSamples = finalFrames * ch;
-        float[] exact = new float[totalSamples];
+        long totalSamples64 = (long)finalFrames * (long)ch;
+        if (totalSamples64 <= 0L || totalSamples64 > 134217728L) {
+            throw new FormatException("Ogg Vorbis final sample count out of range.");
+        }
+        float[] exact = new float[(int)totalSamples64];
         NativeMemory.Copy(
             (nint)exact,
             (nint)pcm + (nint)((long)startFrame * (long)ch * 4L),
-            totalSamples * 4);
+            (int)(totalSamples64 * 4L));
         return new AudioClip(this.sampleRate, ch, exact);
     }
 }
