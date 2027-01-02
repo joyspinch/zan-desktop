@@ -132,7 +132,7 @@ internal static class LinuxNotificationBackend {
         return (NativeMemory.InvokeWithCC<int>("c", LinuxNotificationBackend.fnIterAppendBasic, iter, type, slot) & 255) != 0;
     }
 
-    private static bool Open(nint parent, int type, string signature, nint child) {
+    private static bool Open(nint parent, int type, string? signature, nint child) {
         nint sig = (nint)0;
         if (signature != null) {
             sig = Marshal.StringToHGlobalUtf8(signature);

@@ -14,7 +14,7 @@ internal static class LinuxTrayBackend {
     private static nint trayWin = (nint)0;
     private static string currentTooltip = "";
     private static string currentMenu = "";
-    private static List<int> pendingEvents = null;
+    private static List<int> pendingEvents = new List<int>();
 
     private static nint fnXOpenDisplay = (nint)0;
     private static nint fnXCloseDisplay = (nint)0;

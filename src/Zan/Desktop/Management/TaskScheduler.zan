@@ -503,7 +503,7 @@ public class TaskScheduler {
             if (i < n && (line[i] & 255) == 34) {
                 i = i + 1;
                 int segStart = i;
-                StringBuilder sb = null;
+                StringBuilder? sb = null;
                 while (i < n) {
                     if ((line[i] & 255) == 34) {
                         if (i + 1 < n && (line[i + 1] & 255) == 34) {

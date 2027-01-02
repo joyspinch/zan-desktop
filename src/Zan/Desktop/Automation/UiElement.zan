@@ -152,7 +152,7 @@ public class UiElement : IDisposable {
     private static nint ChildVariant(int id) {
         nint v = NativeMemory.Alloc(24);
         NativeMemory.Fill(v, 0, 24);
-        new Span<short>(v, 1)[0] = VT_I4;
+        new Span<short>(v, 1)[0] = (short)VT_I4;
         new Span<int>(v + 8, 1)[0] = id;
         return v;
     }

@@ -101,7 +101,7 @@ public class SingleInstanceGuard : IDisposable {
                 if (SingleInstanceGuard.localHeld[i] == fullKey) { return null; }
             }
             string dir = Path.GetTempPath();
-            if (dir == null || dir == "") { dir = "/tmp/"; }
+            if (dir == null || dir == "") { dir = "."; }
             if (!dir.EndsWith("/")) { dir = dir + "/"; }
             string lockPath = dir + SingleInstanceGuard.SafeLockFileName(appId);
             nint fp = SingleInstanceGuard.PosixFopen(lockPath, "ab");

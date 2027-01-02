@@ -321,7 +321,7 @@ public class Hotkey {
                 // Span<int> 索引 2 是消息 ID。
                 Span<int> m = new Span<int>(msg, 16);
                 if (m[2] == 0x0312 /*WM_HOTKEY*/) {
-                    HotkeyCallback cb = Hotkey.callback;
+                    HotkeyCallback? cb = Hotkey.callback;
                     if (cb != null) { cb(); }
                 }
             }
@@ -432,7 +432,7 @@ public class Hotkey {
             }
             if (posted == 0 || Hotkey.slotPendingOk == 0) {
                 lock (Hotkey.slotMapLock) {
-                    if (Hotkey.slotCallbacks != null) { Hotkey.slotCallbacks.Remove(id); }
+                    if (Hotkey.slotCallbacks != null) { Hotkey.slotCallbacks!.Remove(id); }
                 }
                 return 0;
             }
@@ -467,7 +467,7 @@ public class Hotkey {
         lock (Hotkey.slotOpLock) {
             bool exists = false;
             lock (Hotkey.slotMapLock) {
-                exists = Hotkey.slotCallbacks != null && Hotkey.slotCallbacks.ContainsKey(id);
+                exists = Hotkey.slotCallbacks != null && Hotkey.slotCallbacks!.ContainsKey(id);
             }
             if (!exists) { return false; }
             Hotkey.slotPendingId = id;
@@ -484,8 +484,8 @@ public class Hotkey {
             int remaining = 0;
             lock (Hotkey.slotMapLock) {
                 if (Hotkey.slotCallbacks != null) {
-                    Hotkey.slotCallbacks.Remove(id);
-                    remaining = Hotkey.slotCallbacks.Count;
+                    Hotkey.slotCallbacks!.Remove(id);
+                    remaining = Hotkey.slotCallbacks!.Count;
                     if (remaining == 0) { Hotkey.slotCallbacks = null; }
                 }
             }
@@ -590,10 +590,11 @@ public class Hotkey {
                     // MSG.wParam 在 64-bit Windows 上位于偏移 16（Span<long> 索引 2）。
                     Span<long> ml = new Span<long>(msg, 8);
                     int hitId = (int)ml[2];
-                    HotkeyCallback cb = null;
+                    HotkeyCallback? cb = null;
                     lock (Hotkey.slotMapLock) {
                         if (Hotkey.slotCallbacks != null) {
-                            Hotkey.slotCallbacks.TryGetValue(hitId, out cb);
+                            HotkeyCallback cbTmp;
+                            if (Hotkey.slotCallbacks!.TryGetValue(hitId, out cbTmp)) { cb = cbTmp; }
                         }
                     }
                     if (cb != null) { cb(); }

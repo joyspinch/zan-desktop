@@ -585,7 +585,7 @@ public class TrayIcon {
     // 线程（拥有隐藏窗口的那个）上调用。先 SetForegroundWindow
     // 再 TrackPopupMenuEx，否则菜单不能失焦关闭（经典 Win32 坑）。
     private static void ShowMenu() {
-        List<TrayMenuItem> items = TrayIcon.menuItems;
+        List<TrayMenuItem>? items = TrayIcon.menuItems;
         if (items == null || items.Count == 0) { return; }
         nint menu = TrayIcon.WinCreatePopupMenu();
         if (menu == 0) { return; }
@@ -628,7 +628,7 @@ public class TrayIcon {
         }
         // 菜单关闭后需要一条空消息，否则下一次弹出可能不响应。
         TrayIcon.WinPostMessageW(TrayIcon.trayHwnd, 0 /* WM_NULL */, 0, 0);
-        TrayMenuCallback mcb = TrayIcon.menuCb;
+        TrayMenuCallback? mcb = TrayIcon.menuCb;
         if (cmd > 0 && mcb != null) { mcb(cmd); }
     }
 
@@ -879,7 +879,7 @@ public class TrayIcon {
         if (msg == 0x8000 /* WM_APP */) {
             // NOTIFYICON_VERSION_4 下 LOWORD(lParam) 为鼠标事件消息，HIWORD(lParam) 为图标 ID。
             int l = (int)lp & 0xFFFF;
-            TrayIconCallback ucb = TrayIcon.userCb;
+            TrayIconCallback? ucb = TrayIcon.userCb;
             if (ucb != null) {
                 int action = 0;
                 if (l == 0x0201) { action = 1; }      // WM_LBUTTONDOWN

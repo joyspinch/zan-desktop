@@ -29,10 +29,10 @@ internal static class X11ClipboardSession {
     private static bool pumping = false;
     private static bool owning = false;         // 持有 CLIPBOARD
     private static bool owningPrimary = false;  // 持有 PRIMARY（只随文本发布）
-    private static List<long> offeredAtoms = null;
-    private static List<long> offeredTypes = null;
-    private static List<byte[]> offeredData = null;
-    private static List<X11IncrTransfer> transfers = null;
+    private static List<long> offeredAtoms = new List<long>();
+    private static List<long> offeredTypes = new List<long>();
+    private static List<byte[]> offeredData = new List<byte[]>();
+    private static List<X11IncrTransfer> transfers = new List<X11IncrTransfer>();
 
     private static nint fnXOpenDisplay = (nint)0;
     private static nint fnXCloseDisplay = (nint)0;
@@ -219,7 +219,7 @@ internal static class X11ClipboardSession {
 
     // 以 MIME → 字节 的形式发布剪贴板内容（text 非 null 时同时提供 UTF8_STRING/TEXT/STRING 与 text/plain，
     // 并持有 PRIMARY）；mimes/payloads 是额外目标（如 text/uri-list）。返回是否成为 CLIPBOARD 持有者。
-    public static bool Publish(string text, List<string> mimes, List<byte[]> payloads) {
+    public static bool Publish(string? text, List<string>? mimes, List<byte[]>? payloads) {
         lock (X11ClipboardSession.sessionLock) {
             if (!X11ClipboardSession.EnsureOpen()) { return false; }
             X11ClipboardSession.offeredAtoms.Clear();
@@ -471,7 +471,7 @@ internal static class X11ClipboardSession {
     // ---- 读取 ----
 
     // 读 CLIPBOARD 的某个目标（MIME 或 X 原子名）的原始字节；拿不到返回 null。本进程持有时直接返回本地副本。
-    public static byte[] ReadTarget(string target) {
+    public static byte[]? ReadTarget(string target) {
         lock (X11ClipboardSession.sessionLock) {
             if (!X11ClipboardSession.EnsureOpen() || target == null || target.Length == 0) { return null; }
             long atom = X11ClipboardSession.Atom(target);
@@ -485,7 +485,7 @@ internal static class X11ClipboardSession {
         lock (X11ClipboardSession.sessionLock) {
             if (!X11ClipboardSession.EnsureOpen()) { return ""; }
             long type = 0L;
-            byte[] data = X11ClipboardSession.ReadAtom(X11ClipboardSession.atomUtf8, out type);
+            byte[]? data = X11ClipboardSession.ReadAtom(X11ClipboardSession.atomUtf8, out type);
             if (data == null) { data = X11ClipboardSession.ReadAtom(X11Selection.AtomXaString, out type); }
             if (data == null) { return ""; }
             return X11Selection.DecodeText(data, data.Length, type);
@@ -498,7 +498,7 @@ internal static class X11ClipboardSession {
         lock (X11ClipboardSession.sessionLock) {
             if (!X11ClipboardSession.EnsureOpen()) { return names; }
             long type = 0L;
-            byte[] data = X11ClipboardSession.ReadAtom(X11ClipboardSession.atomTargets, out type);
+            byte[]? data = X11ClipboardSession.ReadAtom(X11ClipboardSession.atomTargets, out type);
             if (data == null) { return names; }
             int count = data.Length / 8;
             for (int i = 0; i < count; i = i + 1) {
@@ -513,7 +513,7 @@ internal static class X11ClipboardSession {
         return names;
     }
 
-    private static byte[] ReadAtom(long target, out long type) {
+    private static byte[]? ReadAtom(long target, out long type) {
         type = 0L;
         if (target == 0L) { return null; }
         nint owner = X11ClipboardSession.Owner(X11ClipboardSession.atomClipboard);
@@ -549,7 +549,7 @@ internal static class X11ClipboardSession {
         return X11ClipboardSession.Join(chunks);
     }
 
-    private static byte[] LocalTarget(long target, out long type) {
+    private static byte[]? LocalTarget(long target, out long type) {
         type = 0L;
         if (target == X11ClipboardSession.atomTargets) {
             int n = X11ClipboardSession.offeredAtoms.Count + 1;

@@ -190,7 +190,7 @@ public class Clipboard {
         return "";
         #elif LINUX && !ANDROID && !OHOS
         if (mime == Clipboard.MimeText()) { return X11ClipboardSession.ReadText(); }
-        byte[] data = X11ClipboardSession.ReadTarget(mime);
+        byte[]? data = X11ClipboardSession.ReadTarget(mime);
         return data != null ? Encoding.GetString(data, 0, data.Length) : "";
         #else
         return "";

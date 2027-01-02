@@ -46,8 +46,8 @@ public partial class AudioDevice {
 
     nint waveOutHandle;
     nint waitEventHandle;
-    nint[] headerPtrs;
-    nint[] pcmBufferPtrs;
+    nint[] headerPtrs = new nint[0];
+    nint[] pcmBufferPtrs = new nint[0];
     int pcmBufferBytes;
 
     bool OpenWindows() {
@@ -238,7 +238,7 @@ public partial class AudioDevice {
                     this.headerPtrs[i] = (nint)0;
                 }
             }
-            this.headerPtrs = null;
+            this.headerPtrs = new nint[0];
         }
         if (this.pcmBufferPtrs != null) {
             for (int i = 0; i < this.pcmBufferPtrs.Length; i++) {
@@ -248,7 +248,7 @@ public partial class AudioDevice {
                     this.pcmBufferPtrs[i] = (nint)0;
                 }
             }
-            this.pcmBufferPtrs = null;
+            this.pcmBufferPtrs = new nint[0];
         }
         if (this.waveOutHandle != (nint)0) {
             AudioDevice.WaveOutClose(this.waveOutHandle);

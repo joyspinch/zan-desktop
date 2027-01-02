@@ -130,6 +130,7 @@ public class Power {
                 return File.ReadAllText(path).Trim();
             } catch (Exception _ex) {
                 // 备用电池节点不存在时跳过该槽位
+                path = "";
             }
             i = i + 1;
         }

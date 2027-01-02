@@ -335,12 +335,13 @@ public class Display {
     // 原生显示器枚举回调（WINAPI）。
     static MonitorEnumProc monitorProc;
 
-    static List<DisplayInfo> monitorResults;
+    static List<DisplayInfo>? monitorResults;
 
     // 枚举回调：读 MONITORINFOEXW 与该屏当前 DEVMODEW 组装 DisplayInfo；
     // 返回 1 继续枚举。结果写入 monitorResults。
     private static int WinMonitorProc(nint monitor, nint hdc, nint rect, nint data) {
-        if (Display.monitorResults == null) { return 0; }
+        List<DisplayInfo>? results = Display.monitorResults;
+        if (results == null) { return 0; }
         nint info = NativeMemory.Alloc(112);
         try {
             NativeMemory.Fill(info, 0, 112);
@@ -348,7 +349,7 @@ public class Display {
             if (Display.WinGetMonitorInfoW(monitor, info) != 0) {
                 Span<int> mi = new Span<int>(info, 10);
                 DisplayInfo d = new DisplayInfo();
-                d.index = Display.monitorResults.Count;
+                d.index = results.Count;
                 d.x = mi[1];
                 d.y = mi[2];
                 d.width = mi[3] - mi[1];
@@ -371,7 +372,7 @@ public class Display {
                 } finally {
                     NativeMemory.Free(dev);
                 }
-                Display.monitorResults.Add(d);
+                results.Add(d);
             }
         } finally {
             NativeMemory.Free(info);

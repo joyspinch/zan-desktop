@@ -48,8 +48,8 @@ public class Hook {
     static int wantUnhook;
     static int threadFailed;
 
-    static KeyboardHookCallback keyboardCb;
-    static MouseHookCallback mouseCb;
+    static KeyboardHookCallback? keyboardCb;
+    static MouseHookCallback? mouseCb;
     #endif
 
     #if WINDOWS || (LINUX && !ANDROID && !OHOS) || MACOS
@@ -314,7 +314,7 @@ public class Hook {
 
     #if WINDOWS
     // 异步安装 `kind` 类型钩子（协程驱动，非阻塞等待）。
-    public static async Task<bool> InstallAsync(int kind, KeyboardHookCallback kcb, MouseHookCallback mcb) {
+    public static async Task<bool> InstallAsync(int kind, KeyboardHookCallback? kcb, MouseHookCallback? mcb) {
         if (Hook.hookHandle != 0) { return false; }
         Hook.keyboardCb = kcb;
         Hook.mouseCb = mcb;
@@ -337,7 +337,7 @@ public class Hook {
 
     // 安装 `kind` 类型钩子（13 = WH_KEYBOARD_LL，14 = WH_MOUSE_LL）；
     // 已有钩子或超时未安装成功返回 false。
-    public static bool Install(int kind, KeyboardHookCallback kcb, MouseHookCallback mcb) {
+    public static bool Install(int kind, KeyboardHookCallback? kcb, MouseHookCallback? mcb) {
         if (Hook.hookHandle != 0) { return false; }
         Hook.keyboardCb = kcb;
         Hook.mouseCb = mcb;
@@ -426,7 +426,7 @@ public class Hook {
     }
 
     private static nint KbHookProcImpl(int code, nint wp, nint lp) {
-        KeyboardHookCallback kcb = Hook.keyboardCb;
+        KeyboardHookCallback? kcb = Hook.keyboardCb;
         if (code >= 0 && lp != 0 && kcb != null) {
             Span<int> k = new Span<int>(lp, 6);
             int vk = k[0];
@@ -440,7 +440,7 @@ public class Hook {
     }
 
     private static nint MsHookProcImpl(int code, nint wp, nint lp) {
-        MouseHookCallback mcb = Hook.mouseCb;
+        MouseHookCallback? mcb = Hook.mouseCb;
         if (code >= 0 && lp != 0 && mcb != null) {
             Span<int> m = new Span<int>(lp, 8);
             int x = m[0];
@@ -457,7 +457,7 @@ public class Hook {
     private static nint HookProcImpl(int code, nint wp, nint lp) {
         if (code >= 0 && lp != 0) {
             if (Hook.hookKind == 13) {
-                KeyboardHookCallback kcb = Hook.keyboardCb;
+                KeyboardHookCallback? kcb = Hook.keyboardCb;
                 if (kcb != null) {
                     Span<int> k = new Span<int>(lp, 6);
                     int vk = k[0];
@@ -470,7 +470,7 @@ public class Hook {
                     }
                 }
             } else if (Hook.hookKind == 14) {
-                MouseHookCallback mcb = Hook.mouseCb;
+                MouseHookCallback? mcb = Hook.mouseCb;
                 if (mcb != null) {
                     // extra。
                     Span<int> m = new Span<int>(lp, 8);
